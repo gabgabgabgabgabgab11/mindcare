@@ -29,10 +29,13 @@ class WellnessAnalyticsFilters(BaseModel):
 class WellnessOverviewResponse(BaseModel):
     total_students: int
     assessment_count: int
+    assessment_student_count: int
     assessment_participation_rate: Optional[float]   # 0–100, None if no students
     checkin_count: int
+    checkin_student_count: int
     checkin_participation_rate: Optional[float]
     journal_count: int
+    journal_student_count: int
     journal_participation_rate: Optional[float]
     follow_up_flags: int
     cohort_hidden: bool = Field(

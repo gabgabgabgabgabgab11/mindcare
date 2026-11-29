@@ -163,11 +163,11 @@ function exportCsv(
   if (overview) {
     lines.push(`Total Students,${overview.total_students}`);
     lines.push(`Assessment Count,${overview.assessment_count}`);
-    lines.push(`Students who completed a screening,${formatRate(overview.assessment_participation_rate)}`);
+    lines.push(`Students with at least one screening,${overview.assessment_student_count} of ${overview.total_students} (${formatRate(overview.assessment_participation_rate)})`);
     lines.push(`Check-in Count,${overview.checkin_count}`);
-    lines.push(`Students who checked in,${formatRate(overview.checkin_participation_rate)}`);
+    lines.push(`Students with at least one check-in,${overview.checkin_student_count} of ${overview.total_students} (${formatRate(overview.checkin_participation_rate)})`);
     lines.push(`Journal Count,${overview.journal_count}`);
-    lines.push(`Students who wrote a journal entry,${formatRate(overview.journal_participation_rate)}`);
+    lines.push(`Students with at least one journal entry,${overview.journal_student_count} of ${overview.total_students} (${formatRate(overview.journal_participation_rate)})`);
   }
   lines.push('');
   lines.push('=== SCREENING AVERAGES ===');
@@ -238,13 +238,14 @@ interface KpiCardProps {
   label: string;
   value: string | number;
   sub?: string;
+  participation?: { students: number; totalStudents: number; rate: number | null; activity: string };
   icon: React.ReactNode;
   accent?: string;
   onClick?: () => void;
   actionLabel?: string;
 }
 
-function KpiCard({ label, value, sub, icon, accent = 'text-brand-600 dark:text-brand-400', onClick, actionLabel }: KpiCardProps) {
+function KpiCard({ label, value, sub, participation, icon, accent = 'text-brand-600 dark:text-brand-400', onClick, actionLabel }: KpiCardProps) {
   const content = <>
     <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
       <span className="text-[11px] font-medium uppercase tracking-wider">{label}</span>
@@ -252,6 +253,10 @@ function KpiCard({ label, value, sub, icon, accent = 'text-brand-600 dark:text-b
     </div>
     <div className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{value}</div>
     {sub && <div className="text-[11px] text-slate-500 dark:text-slate-400">{sub}</div>}
+    {participation && <div className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+      <span className="font-semibold text-slate-800 dark:text-slate-100">Student participation: {formatRate(participation.rate)}</span>
+      <span className="block">{participation.students} of {participation.totalStudents} students had at least one {participation.activity}.</span>
+    </div>}
     {actionLabel && <div className="mt-2 text-[10px] font-bold text-brand-700 dark:text-brand-300">{actionLabel} <span aria-hidden="true">→</span></div>}
   </>;
   return (
@@ -741,6 +746,9 @@ export const AdminAnalytics = () => {
         <h2 className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">
           Overview
         </h2>
+        <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+          Totals count records; participation counts each student once if they had at least one record in the selected period.
+        </p>
         {isLoading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
@@ -761,7 +769,8 @@ export const AdminAnalytics = () => {
             <KpiCard
               label="Screenings"
               value={overview?.assessment_count ?? '—'}
-              sub={`${formatRate(overview?.assessment_participation_rate ?? null)} of students · screening mix below`}
+              sub="Completed screening records"
+              participation={overview ? { students: overview.assessment_student_count, totalStudents: overview.total_students, rate: overview.assessment_participation_rate, activity: 'completed screening' } : undefined}
               icon={<ClipboardList className="w-4 h-4" />}
               accent="text-emerald-600 dark:text-emerald-400"
               onClick={() => scrollToAnalytics('screening-distribution')}
@@ -770,7 +779,8 @@ export const AdminAnalytics = () => {
             <KpiCard
               label="Check-ins"
               value={overview?.checkin_count ?? '—'}
-              sub={`${formatRate(overview?.checkin_participation_rate ?? null)} of students recorded a check-in`}
+              sub="Check-in records"
+              participation={overview ? { students: overview.checkin_student_count, totalStudents: overview.total_students, rate: overview.checkin_participation_rate, activity: 'check-in' } : undefined}
               icon={<Heart className="w-4 h-4" />}
               accent="text-rose-500 dark:text-rose-400"
               onClick={() => scrollToAnalytics('wellness-trends')}
@@ -779,7 +789,8 @@ export const AdminAnalytics = () => {
             <KpiCard
               label="Journal Entries"
               value={overview?.journal_count ?? '—'}
-              sub={`${formatRate(overview?.journal_participation_rate ?? null)} of students wrote an entry`}
+              sub="Journal entry records"
+              participation={overview ? { students: overview.journal_student_count, totalStudents: overview.total_students, rate: overview.journal_participation_rate, activity: 'journal entry' } : undefined}
               icon={<BookMarked className="w-4 h-4" />}
               accent="text-brand-600 dark:text-brand-400"
               onClick={() => scrollToAnalytics('wellness-trends')}

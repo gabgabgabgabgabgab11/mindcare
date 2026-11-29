@@ -326,10 +326,13 @@ export interface ModerationTimelineResponse {
 export interface WellnessOverview {
   total_students: number;
   assessment_count: number;
+  assessment_student_count: number;
   assessment_participation_rate: number | null;
   checkin_count: number;
+  checkin_student_count: number;
   checkin_participation_rate: number | null;
   journal_count: number;
+  journal_student_count: number;
   journal_participation_rate: number | null;
   follow_up_flags: number;
   cohort_hidden: boolean;
