@@ -27,6 +27,7 @@ type PaperType = 'ruled' | 'dotted' | 'grid' | 'blank';
 type SortOrder = 'newest' | 'oldest' | 'title';
 
 const STICKERS = ['🌿', '✨', '💛', '🌙', '🌼', '🫧', '🐈', '🎀', '☁️', '🍓', '🪴', '🦋'];
+const INSIGHTS_OFF_NOTICE_KEY = 'mindcare-journal-insights-off-notice-dismissed';
 const NOTEBOOK_THEMES: Record<NotebookTheme, string> = {
   paper: 'bg-[#fffdf7] dark:bg-slate-900',
   sage: 'bg-[#f1f7f1] dark:bg-[#172622]',
@@ -169,6 +170,10 @@ export const Journal = () => {
   const [isAddingPhoto, setIsAddingPhoto] = useState(false);
   const [analysis, setAnalysis] = useState<JournalAnalysis | null>(null);
   const [journalInsightsEnabled, setJournalInsightsEnabled] = useState(false);
+  const [insightsOffNoticeDismissed, setInsightsOffNoticeDismissed] = useState(() =>
+    window.localStorage.getItem(INSIGHTS_OFF_NOTICE_KEY) === 'true',
+  );
+  const [dontShowSaveNote, setDontShowSaveNote] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
@@ -428,17 +433,12 @@ export const Journal = () => {
     }
   };
 
-  const handleSaveClick = () => {
-    if (!entry.trim()) {
-      setSaveError('Write something on the page before saving.');
-      return;
-    }
-    setSaveError(null);
-    setShowPrivacyModal(true);
-  };
-
   const handleConfirmSave = async () => {
     setShowPrivacyModal(false);
+    if (dontShowSaveNote) {
+      window.localStorage.setItem(INSIGHTS_OFF_NOTICE_KEY, 'true');
+      setInsightsOffNoticeDismissed(true);
+    }
     setIsSaving(true);
     setSaveError(null);
     setSaveNotice(null);
@@ -483,13 +483,27 @@ export const Journal = () => {
       } else {
         clearEditor();
         setAnalysis(null);
-        setSaveNotice('Your page was saved. Journal Reflection Insights are off.');
+        setSaveNotice(insightsOffNoticeDismissed ? null : 'Your page was saved. Journal Reflection Insights are off, so this entry was not analyzed.');
       }
     } catch {
       setSaveError('Your page could not be saved. Please try again.');
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleSaveClick = () => {
+    if (!entry.trim()) {
+      setSaveError('Write something on the page before saving.');
+      return;
+    }
+    setSaveError(null);
+    if (insightsOffNoticeDismissed) {
+      void handleConfirmSave();
+      return;
+    }
+    setDontShowSaveNote(false);
+    setShowPrivacyModal(true);
   };
 
   const handleFinish = () => {
@@ -701,7 +715,7 @@ export const Journal = () => {
       </Card>
       </>}
 
-      {saveNotice && <p role="status" className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">{saveNotice}{' '}<button type="button" onClick={() => navigate('/profile/privacy')} className="font-bold underline underline-offset-2">Manage settings</button></p>}
+      {saveNotice && <p role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-200">{saveNotice}<button type="button" onClick={() => navigate('/profile/privacy')} className="font-bold underline underline-offset-2">Manage settings</button><button type="button" onClick={() => { window.localStorage.setItem(INSIGHTS_OFF_NOTICE_KEY, 'true'); setInsightsOffNoticeDismissed(true); setSaveNotice(null); }} className="ml-auto text-xs font-bold underline underline-offset-2">Don’t show this again</button></p>}
 
       {!isEditorOpen && <section data-tour="journal-history" className="mt-2">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -736,6 +750,7 @@ export const Journal = () => {
           <h2 className="mb-2 text-xl font-black text-slate-900 dark:text-white">A note about your page</h2>
           <p className="mb-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">Your words and attached photos are encrypted before storage and are visible only from your account.</p>
           <p className="mb-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{journalInsightsEnabled ? 'Journal Reflection Insights are on. Your writing may be analyzed for general emotional tone after saving.' : 'Journal Reflection Insights are off. This page will be saved without automated sentiment analysis.'}</p>
+          <label className="mb-5 flex cursor-pointer items-center gap-2 text-left text-xs font-semibold text-slate-600 dark:text-slate-300"><input type="checkbox" checked={dontShowSaveNote} onChange={(event) => setDontShowSaveNote(event.target.checked)} className="h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600" />Don’t show this note again</label>
           <div className="flex gap-3"><Button onClick={() => setShowPrivacyModal(false)} variant="secondary" className="flex-1 rounded-xl">Keep writing</Button><Button onClick={() => void handleConfirmSave()} className="flex-1 rounded-xl bg-emerald-700 text-white hover:bg-emerald-800">Save page</Button></div>
         </div>
       </div>}
