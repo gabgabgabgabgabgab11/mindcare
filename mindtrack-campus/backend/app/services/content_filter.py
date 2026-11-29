@@ -35,7 +35,7 @@ AUTO_REJECT_THRESHOLD = -0.2
 # Curated for a Filipino campus mental-health context.  Covers:
 #   - English profanity / slurs
 #   - Filipino profanity / slurs
-#   - Self-harm / crisis indicators
+#   - Self-harm / crisis indicators (handled separately to show support resources)
 #
 # NOTE: This is a safety net, not the primary filter.  VADER handles
 # sentiment; the blocklist catches content that might score neutral
@@ -54,16 +54,26 @@ _BLOCKLIST_WORDS: set[str] = {
     "tangina", "tang ina", "tarantado", "tarantada",
     "bobo", "tanga", "ulol", "leche", "punyeta",
     "pakyu", "hinayupak", "hayop ka",
-    # -- Self-harm / crisis indicators --
-    "kill myself", "want to die", "suicide", "suicidal",
-    "self-harm", "self harm", "cutting myself",
-    "end my life", "end it all", "no reason to live",
 }
 
 # Pre-compile a single regex for speed.  Each phrase is escaped and
 # wrapped in word-boundary anchors.
 _BLOCKLIST_PATTERN = re.compile(
     "|".join(r"\b" + re.escape(w) + r"\b" for w in _BLOCKLIST_WORDS),
+    re.IGNORECASE,
+)
+
+_SELF_HARM_PHRASES = (
+    "kill myself", "want to die", "suicide", "suicidal", "self-harm",
+    "self harm", "cutting myself", "end my life", "end it all",
+    "no reason to live", "magpakamatay", "mag pakamatay",
+    "gusto ko mamatay", "gusto kong mamatay", "gusto ko nang mamatay",
+    "gusto ko na mamatay", "ayoko na mabuhay", "ayoko nang mabuhay",
+    "saktan ang sarili ko", "sasaktan ko sarili ko",
+)
+_SELF_HARM_PATTERN = re.compile(
+    "|".join(r"\b" + r"\s+".join(re.escape(part) for part in phrase.split()) + r"\b"
+             for phrase in _SELF_HARM_PHRASES),
     re.IGNORECASE,
 )
 
@@ -79,17 +89,22 @@ def determine_moderation_status(content: str) -> Tuple[str, str]:
       * ``("approved",  "auto-approved: positive sentiment (compound={score})")``
       * ``("review",    "auto-review: ambiguous sentiment (compound={score})")``
       * ``("rejected",  "auto-rejected: negative sentiment (compound={score})")``
+      * ``("rejected",  "auto-rejected: self-harm safety filter")``
       * ``("rejected",  "auto-rejected: content policy violation")``
 
     The *filter_reason* is stored alongside the post so admins can see
     why the system made its decision.
     """
 
-    # --- Step 1: blocklist check (takes priority over sentiment) ---
+    # --- Step 1: self-harm safety check (takes priority over other filters) ---
+    if _SELF_HARM_PATTERN.search(content):
+        return ("rejected", "auto-rejected: self-harm safety filter")
+
+    # --- Step 2: community blocklist check ---
     if _BLOCKLIST_PATTERN.search(content):
         return ("rejected", "auto-rejected: content policy violation")
 
-    # --- Step 2: VADER sentiment analysis ---
+    # --- Step 3: VADER sentiment analysis ---
     cleaned = preprocess_text(content)
     compound = get_compound_score(cleaned)
 

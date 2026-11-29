@@ -5,7 +5,7 @@ import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { MantraWallPostCard } from '../components/MantraWallPost';
 import { CompanionHeader } from '../components/CompanionHeader';
-import { createMantraWallPost, listMantraWallPosts, reportMantraWallPost, setMantraWallHeart } from '../services/studentApi';
+import { createMantraWallPost, listMantraWallPosts, reportMantraWallPost, setMantraWallHeart, setMantraWallHug } from '../services/studentApi';
 import type { MantraPostType, MantraWallPost } from '../types';
 
 const MAX_CHARS = 300;
@@ -25,6 +25,7 @@ const POST_TYPE_ICON = {
 type SubmitFeedback = {
   type: 'approved' | 'review' | 'rejected';
   message: string;
+  safety?: boolean;
 } | null;
 
 export const MantraWall = () => {
@@ -88,11 +89,13 @@ export const MantraWall = () => {
           message: 'Your post is under review and will appear on the wall shortly once reviewed.',
         });
       } else if (post.moderation_status === 'rejected') {
+        const safety = post.filter_reason === 'auto-rejected: self-harm safety filter';
         setSubmitFeedback({
           type: 'rejected',
-          message:
-            "Your post couldn't be published because it didn't match our positive-content guidelines. " +
-            "If you're going through a tough time, please visit our Resources page for support.",
+          safety,
+          message: safety
+            ? "Your post wasn't published because it included language about self-harm. This wall isn't monitored for urgent support. If this reflects how you're feeling, call the NCMH Crisis Hotline at 1553 or visit Resources."
+            : "Your post couldn't be published because it didn't match our positive-content guidelines. If you're going through a tough time, please visit our Resources page for support.",
         });
       }
 
@@ -106,6 +109,11 @@ export const MantraWall = () => {
 
   const handleHeart = async (id: string, hearted: boolean) => {
     const updated = await setMantraWallHeart(id, hearted);
+    setPosts(current => current.map(post => post.id === id ? { ...post, ...updated } : post));
+  };
+
+  const handleHug = async (id: string, hugged: boolean) => {
+    const updated = await setMantraWallHug(id, hugged);
     setPosts(current => current.map(post => post.id === id ? { ...post, ...updated } : post));
   };
 
@@ -222,6 +230,8 @@ export const MantraWall = () => {
             {submitFeedback.message}
           </span>
           {submitFeedback.type === 'rejected' && (
+            <div className="ml-auto flex shrink-0 items-center gap-3">
+            {submitFeedback.safety && <a href="tel:1553" className="text-xs font-bold underline hover:no-underline">Call 1553</a>}
             <button
               type="button"
               onClick={() => navigate('/resources')}
@@ -229,6 +239,7 @@ export const MantraWall = () => {
             >
               View Resources →
             </button>
+            </div>
           )}
         </div>
       )}
@@ -266,6 +277,7 @@ export const MantraWall = () => {
                 post={post}
                 onReport={handleReport}
                 onHeart={handleHeart}
+                onHug={handleHug}
                 isReporting={reportingPostId === post.id}
                 isReported={reportedPostIds.has(post.id)}
               />

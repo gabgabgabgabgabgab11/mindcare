@@ -201,6 +201,8 @@ export interface MantraWallPost {
   created_at: string;
   heart_count: number;
   has_sent_heart: boolean;
+  hug_count: number;
+  has_sent_hug: boolean;
   anonymity_notice?: string;
   seek_assistance_notice?: string;
 }

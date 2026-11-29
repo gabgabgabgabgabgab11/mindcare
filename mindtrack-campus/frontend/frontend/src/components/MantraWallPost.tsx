@@ -30,16 +30,20 @@ interface MantraWallPostProps {
   post: MantraWallPostModel;
   onReport: (id: string) => Promise<void>;
   onHeart: (id: string, hearted: boolean) => Promise<void>;
+  onHug: (id: string, hugged: boolean) => Promise<void>;
   isReporting: boolean;
   isReported: boolean;
 }
 
-export const MantraWallPostCard = ({ post, onReport, onHeart, isReporting, isReported }: MantraWallPostProps) => {
+export const MantraWallPostCard = ({ post, onReport, onHeart, onHug, isReporting, isReported }: MantraWallPostProps) => {
   const style = TYPE_STYLE[post.post_type];
   const TypeIcon = TYPE_ICON[post.post_type];
   const hasSentHeart = post.has_sent_heart ?? false;
   const [isSavingHeart, setIsSavingHeart] = useState(false);
   const [heartError, setHeartError] = useState<string | null>(null);
+  const hasSentHug = post.has_sent_hug ?? false;
+  const [isSavingHug, setIsSavingHug] = useState(false);
+  const [hugError, setHugError] = useState<string | null>(null);
   const handleHeart = async () => {
     if (isSavingHeart || post.moderation_status !== 'approved') return;
     setIsSavingHeart(true);
@@ -50,6 +54,18 @@ export const MantraWallPostCard = ({ post, onReport, onHeart, isReporting, isRep
       setHeartError('Your heart could not be saved. Please try again.');
     } finally {
       setIsSavingHeart(false);
+    }
+  };
+  const handleHug = async () => {
+    if (isSavingHug || post.moderation_status !== 'approved') return;
+    setIsSavingHug(true);
+    setHugError(null);
+    try {
+      await onHug(post.id, !hasSentHug);
+    } catch {
+      setHugError('Your hug could not be saved. Please try again.');
+    } finally {
+      setIsSavingHug(false);
     }
   };
 
@@ -79,7 +95,23 @@ export const MantraWallPostCard = ({ post, onReport, onHeart, isReporting, isRep
           <span className="truncate">{post.nickname ?? 'Anonymous'}</span>
         </span>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => void handleHug()}
+            disabled={isSavingHug || post.moderation_status !== 'approved'}
+            aria-pressed={hasSentHug}
+            aria-label={hasSentHug ? 'Remove your hug' : 'Send a hug'}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+              hasSentHug
+                ? 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300'
+                : 'border-white/80 bg-white/70 text-slate-600 hover:border-amber-200 hover:bg-amber-50 hover:text-amber-800 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:border-amber-900/60 dark:hover:bg-amber-950/40 dark:hover:text-amber-300'
+            }`}
+          >
+            <span aria-hidden="true">🫂</span>
+            <span>{isSavingHug ? 'Saving…' : hasSentHug ? 'Hug sent' : 'Send Hugs'}</span>
+            <span className="tabular-nums">{post.hug_count ?? 0}</span>
+          </button>
           <button
             type="button"
             onClick={() => void handleHeart()}
@@ -108,6 +140,7 @@ export const MantraWallPostCard = ({ post, onReport, onHeart, isReporting, isRep
         </div>
       </div>
       {heartError && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{heartError}</p>}
+      {hugError && <p role="alert" className="text-xs font-semibold text-amber-800 dark:text-amber-300">{hugError}</p>}
     </article>
   );
 };

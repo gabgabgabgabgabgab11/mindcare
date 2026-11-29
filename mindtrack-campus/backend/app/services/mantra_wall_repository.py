@@ -6,7 +6,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from app.models.mantra_wall import MantraWallPost, MantraWallReport, MantraWallHeart
+from app.models.mantra_wall import MantraWallPost, MantraWallReport, MantraWallHeart, MantraWallHug
 from app.models.notification import Notification
 from app.services.content_filter import determine_moderation_status
 
@@ -99,6 +99,58 @@ def set_post_heart(db: Session, post_id: uuid.UUID, user_id: uuid.UUID, hearted:
                 notification.read_at = None
                 notification.created_at = datetime.now(timezone.utc)
     # Save the heart and notification together; no nested helper commits.
+    db.commit()
+    return result
+
+
+def get_hug_summaries(db: Session, post_ids: list[uuid.UUID], user_id: uuid.UUID) -> dict:
+    if not post_ids:
+        return {}
+    rows = db.execute(
+        select(
+            MantraWallHug.post_id,
+            func.count().label("hug_count"),
+            func.max(case((MantraWallHug.user_id == user_id, 1), else_=0)).label("has_sent_hug"),
+        ).where(MantraWallHug.post_id.in_(post_ids)).group_by(MantraWallHug.post_id)
+    ).all()
+    return {row.post_id: {"hug_count": row.hug_count, "has_sent_hug": bool(row.has_sent_hug)} for row in rows}
+
+
+def set_post_hug(db: Session, post_id: uuid.UUID, user_id: uuid.UUID, hugged: bool) -> dict:
+    post = db.execute(select(MantraWallPost).where(
+        MantraWallPost.id == post_id, MantraWallPost.moderation_status == "approved",
+    ).with_for_update()).scalar_one_or_none()
+    if post is None:
+        raise HTTPException(status_code=404, detail="Post not available")
+    hug = db.get(MantraWallHug, (post_id, user_id))
+    added = hugged and hug is None
+    removed = not hugged and hug is not None
+    if added:
+        db.add(MantraWallHug(post_id=post_id, user_id=user_id))
+    elif removed:
+        db.delete(hug)
+    db.flush()
+    result = get_hug_summaries(db, [post_id], user_id).get(post_id, {"hug_count": 0, "has_sent_hug": False})
+    if added or removed:
+        notification_type = f"mantra_wall_hugs:{post_id}"
+        notification = db.execute(select(Notification).where(
+            Notification.user_id == post.user_id,
+            Notification.notification_type == notification_type,
+        )).scalar_one_or_none()
+        notify_author = added and user_id != post.user_id
+        if notification is None and notify_author:
+            notification = Notification(user_id=post.user_id, notification_type=notification_type)
+            db.add(notification)
+        if notification is not None:
+            count = result["hug_count"]
+            excerpt = " ".join(post.content.split())
+            excerpt = excerpt[:77] + "…" if len(excerpt) > 80 else excerpt
+            notification.title = "Hugs on your Mantra Wall share"
+            notification.message = f'Your share “{excerpt}” now has {count} {"hug" if count == 1 else "hugs"}.'
+            if notify_author:
+                notification.is_read = False
+                notification.read_at = None
+                notification.created_at = datetime.now(timezone.utc)
     db.commit()
     return result
 

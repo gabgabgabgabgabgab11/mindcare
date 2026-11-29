@@ -10,6 +10,6 @@ from app.models.privacy import PrivacySettings  # noqa: F401
 from app.models.consent import ConsentRecord  # noqa: F401
 from app.models.wellness_checkin import WellnessCheckIn 
 from app.models.resource import Resource
-from app.models.mantra_wall import MantraWallPost, MantraWallReport, MantraWallHeart  # noqa: F401
+from app.models.mantra_wall import MantraWallPost, MantraWallReport, MantraWallHeart, MantraWallHug  # noqa: F401
 from app.models.notification import Notification
 from app.models.audit_log import AuditLog  # noqa: F401

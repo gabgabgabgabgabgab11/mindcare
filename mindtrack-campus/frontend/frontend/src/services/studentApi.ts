@@ -172,3 +172,10 @@ export const setMantraWallHeart = async (postId: string, hearted: boolean) => {
   );
   return data;
 };
+
+export const setMantraWallHug = async (postId: string, hugged: boolean) => {
+  const { data } = await api.put<Pick<MantraWallPost, 'hug_count' | 'has_sent_hug'>>(
+    `/api/v1/mantra-wall/posts/${postId}/hug`, { hugged },
+  );
+  return data;
+};

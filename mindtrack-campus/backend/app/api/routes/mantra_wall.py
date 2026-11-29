@@ -17,6 +17,8 @@ from app.schemas.mantra_wall import (
     MantraWallReportResponse,
     MantraWallHeartRequest,
     MantraWallHeartResponse,
+    MantraWallHugRequest,
+    MantraWallHugResponse,
 )
 from app.security.consent_gate import require_consent
 from app.security.rbac import require_admin, require_authenticated_user
@@ -30,7 +32,9 @@ from app.services.mantra_wall_repository import (
     list_visible_posts,
     moderate_post,
     get_heart_summaries,
+    get_hug_summaries,
     set_post_heart,
+    set_post_hug,
     resolve_reports_for_post,
 )
 from app.services.audit_log_repository import log_event
@@ -44,12 +48,14 @@ admin_router = APIRouter(prefix="/api/v1/admin/mantra-wall", tags=["admin-mantra
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _post_response(post: MantraWallPost, heart_count: int = 0, has_sent_heart: bool = False) -> MantraWallPostResponse:
+def _post_response(post: MantraWallPost, heart_count: int = 0, has_sent_heart: bool = False,
+                   hug_count: int = 0, has_sent_hug: bool = False) -> MantraWallPostResponse:
     return MantraWallPostResponse(
         id=post.id, post_type=post.post_type, content=post.content,
         nickname=post.nickname, moderation_status=post.moderation_status,
         filter_reason=post.filter_reason, created_at=post.created_at,
         heart_count=heart_count, has_sent_heart=has_sent_heart,
+        hug_count=hug_count, has_sent_hug=has_sent_hug,
     )
 
 
@@ -64,6 +70,13 @@ def _notify_author(db: Session, post: MantraWallPost, action: str) -> None:
             "Your MantraWall post was not published because it didn't match our "
             "positive-content guidelines. If you're struggling, please visit our "
             "Resources page.",
+        ),
+        "self_harm_rejected": (
+            "mantra_wall_self_harm_rejected",
+            "Support is available",
+            "Your post was not published because it included language about self-harm. "
+            "This wall is not monitored for urgent support. If this reflects how you feel, "
+            "please call the NCMH Crisis Hotline at 1553 or visit the Resources page.",
         ),
         "rejected": (
             "mantra_wall_rejected",
@@ -107,7 +120,8 @@ def create_mantra_post(
 
     # Notify author if their post was auto-rejected
     if post.moderation_status == "rejected":
-        _notify_author(db, post, "auto_rejected")
+        safety_rejection = post.filter_reason == "auto-rejected: self-harm safety filter"
+        _notify_author(db, post, "self_harm_rejected" if safety_rejection else "auto_rejected")
 
     return _post_response(post)
 
@@ -119,7 +133,8 @@ def list_mantra_posts(
 ):
     posts = list_visible_posts(db, profile.id)
     hearts = get_heart_summaries(db, [p.id for p in posts], profile.id)
-    return [_post_response(p, **hearts.get(p.id, {})) for p in posts]
+    hugs = get_hug_summaries(db, [p.id for p in posts], profile.id)
+    return [_post_response(p, **hearts.get(p.id, {}), **hugs.get(p.id, {})) for p in posts]
 
 
 @router.put("/posts/{post_id}/heart", response_model=MantraWallHeartResponse)
@@ -130,6 +145,16 @@ def save_mantra_heart(
     db: Session = Depends(get_db),
 ):
     return set_post_heart(db, post_id, profile.id, payload.hearted)
+
+
+@router.put("/posts/{post_id}/hug", response_model=MantraWallHugResponse)
+def save_mantra_hug(
+    post_id: UUID,
+    payload: MantraWallHugRequest,
+    profile: Profile = Depends(require_consent),
+    db: Session = Depends(get_db),
+):
+    return set_post_hug(db, post_id, profile.id, payload.hugged)
 
 
 @router.post("/posts/{post_id}/report", response_model=MantraWallReportResponse, status_code=status.HTTP_201_CREATED)

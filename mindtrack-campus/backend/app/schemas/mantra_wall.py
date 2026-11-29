@@ -55,6 +55,8 @@ class MantraWallPostResponse(BaseModel):
     created_at: datetime
     heart_count: int = 0
     has_sent_heart: bool = False
+    hug_count: int = 0
+    has_sent_hug: bool = False
     anonymity_notice: str = ANONYMITY_NOTICE
     seek_assistance_notice: str = SEEK_ASSISTANCE_NOTICE
 
@@ -66,6 +68,15 @@ class MantraWallHeartRequest(BaseModel):
 class MantraWallHeartResponse(BaseModel):
     heart_count: int
     has_sent_heart: bool
+
+
+class MantraWallHugRequest(BaseModel):
+    hugged: bool
+
+
+class MantraWallHugResponse(BaseModel):
+    hug_count: int
+    has_sent_hug: bool
 
 
 class MantraWallReportCreateRequest(BaseModel):
