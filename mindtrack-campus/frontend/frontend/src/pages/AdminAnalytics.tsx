@@ -3,7 +3,6 @@ import {
   Users,
   ClipboardList,
   Heart,
-  BookMarked,
   AlertTriangle,
   RefreshCw,
   Filter,
@@ -750,15 +749,15 @@ export const AdminAnalytics = () => {
           Totals count records; participation counts each student once if they had at least one record in the selected period.
         </p>
         {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-            {Array.from({ length: 4 }).map((_, i) => <SkeletonCard key={i} />)}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {Array.from({ length: 3 }).map((_, i) => <SkeletonCard key={i} />)}
           </div>
         ) : overview && overview.total_students === 0 ? (
           <div className="text-center py-10 text-xs text-slate-400 dark:text-slate-500">
             No analytics available for the selected filters and date range.
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <KpiCard
               label="Total Students"
               value={overview?.total_students ?? '—'}
@@ -783,16 +782,6 @@ export const AdminAnalytics = () => {
               participation={overview ? { students: overview.checkin_student_count, totalStudents: overview.total_students, rate: overview.checkin_participation_rate, activity: 'check-in' } : undefined}
               icon={<Heart className="w-4 h-4" />}
               accent="text-rose-500 dark:text-rose-400"
-              onClick={() => scrollToAnalytics('wellness-trends')}
-              actionLabel="Review activity trend"
-            />
-            <KpiCard
-              label="Journal Entries"
-              value={overview?.journal_count ?? '—'}
-              sub="Journal entry records"
-              participation={overview ? { students: overview.journal_student_count, totalStudents: overview.total_students, rate: overview.journal_participation_rate, activity: 'journal entry' } : undefined}
-              icon={<BookMarked className="w-4 h-4" />}
-              accent="text-brand-600 dark:text-brand-400"
               onClick={() => scrollToAnalytics('wellness-trends')}
               actionLabel="Review activity trend"
             />
