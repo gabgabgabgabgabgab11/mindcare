@@ -142,7 +142,9 @@ const linkedinSearchUrl = (name: string) =>
 export const AboutUs = () => {
   useScrollReveal();
   const navigate = useNavigate();
-  const { isAuthenticated, logout } = useAuth();
+  const { isAuthenticated, role, logout } = useAuth();
+  const homePath = isAuthenticated ? (role === 'admin' ? '/admin' : '/dashboard') : '/';
+  const homeLabel = isAuthenticated ? 'dashboard' : 'home';
 
   const handleLogout = () => {
     logout();
@@ -159,13 +161,13 @@ export const AboutUs = () => {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-2 gap-y-3 px-3 py-4 sm:gap-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-2 sm:gap-5">
             <Link
-              to="/"
+              to={homePath}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-2 text-sm font-semibold text-slate-600 shadow-sm transition hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 sm:px-3.5 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900"
             >
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Back</span>
+              <span className="hidden sm:inline">{isAuthenticated ? 'Back to dashboard' : 'Back'}</span>
             </Link>
-            <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label="MindCare home">
+            <Link to={homePath} className="flex min-w-0 items-center gap-2 sm:gap-2.5" aria-label={`MindCare ${homeLabel}`}>
               <BrandLogo className="h-11 w-11" />
               <span className="min-w-0">
                 <span className="mindcare-wordmark block truncate text-base font-black leading-tight tracking-tight text-slate-900 dark:text-white sm:text-lg">MindCare</span>
