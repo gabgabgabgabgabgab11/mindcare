@@ -36,7 +36,9 @@ export const StudentDashboard = () => {
 
   // Seed initial state from cache so there's no empty flash on re-visits
   const cached = studentCache.dashboard;
-  const [userName, setUserName] = useState(cached ? (cached.user.email?.split('@')[0].replace(/[._-]+/g, ' ') || cached.user.program || 'there') : 'there');
+  const getGreetingName = (user: NonNullable<typeof studentCache.dashboard>['user']) =>
+    user.display_name?.trim() || user.email?.split('@')[0].replace(/[._-]+/g, ' ') || user.program || 'there';
+  const [userName, setUserName] = useState(cached ? getGreetingName(cached.user) : 'there');
   const [companionPet, setCompanionPet] = useState<string | null>(cached ? (cached.user.companion_pet ?? null) : null);
   const [petNickname, setPetNicknameState] = useState<string>(cached?.user.companion_nickname ?? '');
   const [isNicknameModalOpen, setIsNicknameModalOpen] = useState(false);
@@ -93,9 +95,23 @@ export const StudentDashboard = () => {
   useEffect(() => {
     // If data was already fetched this session, sync companionPet in case it changed in profile
     if (studentCache.dashboard) {
+      setUserName(getGreetingName(studentCache.dashboard.user));
       setCompanionPet(studentCache.dashboard.user.companion_pet ?? null);
       setPetNicknameState(studentCache.dashboard.user.companion_nickname ?? '');
-      return;
+      let active = true;
+      getCurrentUser()
+        .then((user) => {
+          if (!active) return;
+          if (studentCache.dashboard) {
+            studentCache.dashboard.user = user;
+            studentCache.dashboard.lastRefreshed = new Date();
+          }
+          setUserName(getGreetingName(user));
+          setCompanionPet(user.companion_pet ?? null);
+          setPetNicknameState(user.companion_nickname ?? '');
+        })
+        .catch(() => undefined);
+      return () => { active = false; };
     }
 
     let active = true;
@@ -110,8 +126,7 @@ export const StudentDashboard = () => {
           wellnessPriority: priority,
           lastRefreshed: now,
         };
-        const emailName = user.email?.split('@')[0].replace(/[._-]+/g, ' ');
-        setUserName(emailName || user.program || 'there');
+        setUserName(getGreetingName(user));
         setCompanionPet(user.companion_pet ?? null);
         setPetNicknameState(user.companion_nickname ?? '');
         setJournalStreak(getActivityStreak(entries, checkins));
