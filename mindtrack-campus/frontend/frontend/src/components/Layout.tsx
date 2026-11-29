@@ -372,11 +372,6 @@ export const Layout = () => {
         </div>
 
         <div className="flex-1 overflow-y-auto py-4 flex flex-col" onClick={() => setIsMobileMenuOpen(false)}>
-          <SidebarLink
-            to="/dashboard"
-            label="Dashboard"
-            icon={<LayoutDashboard className="w-5 h-5" />}
-          />
           <div className="px-6 mt-4 mb-2">
             <span className="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest">Assessments</span>
           </div>
@@ -393,23 +388,8 @@ export const Layout = () => {
             icon={<Clock className="w-5 h-5" />}
           />
           <div className="px-6 mt-4 mb-2">
-            <span className="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest">Your Space</span>
+            <span className="text-[10px] font-black text-gray-400 dark:text-slate-500 uppercase tracking-widest">More</span>
           </div>
-          <SidebarLink
-            to="/journal"
-            label="My Journal"
-            icon={<BookMarked className="w-5 h-5" />}
-          />
-          <SidebarLink
-            to="/mantra-wall"
-            label="Freedom Wall"
-            icon={<MessageSquareHeart className="w-5 h-5" />}
-          />
-          <SidebarLink
-            to="/resources"
-            label="Resources"
-            icon={<BookOpen className="w-5 h-5" />}
-          />
           <SidebarLink
             to="/notifications"
             label="Notifications"
