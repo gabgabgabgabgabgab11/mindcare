@@ -68,6 +68,12 @@ export const Layout = () => {
     { to: '/admin/audit-logs', label: 'Audit Logs', icon: ScrollText },
     { to: '/admin/system', label: 'System Information', icon: Settings },
   ];
+  const adminMobileNavItems = [
+    { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
+    { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/admin/moderation', label: 'Moderation', icon: ShieldAlert },
+    { to: '/admin/resources', label: 'Resources', icon: BookOpen },
+  ];
 
   // Admin surface layout: desktop sidebar + top status bar + content
   if (role === 'admin') {
@@ -229,10 +235,28 @@ export const Layout = () => {
 
         {/* Main Content Area */}
         <div className="flex-1 flex flex-col min-w-0 pt-14 md:pt-0">
-          <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
+          <main className="flex-1 p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:p-8 max-w-7xl w-full mx-auto">
             <Outlet />
           </main>
         </div>
+        <nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
+          <div className="mx-auto grid min-h-16 max-w-xl grid-cols-4">
+            {adminMobileNavItems.map(({ to, label, icon: Icon, end }) => (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                aria-label={label}
+                className={({ isActive }) => `flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors ${isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}
+              >
+                {({ isActive }) => <>
+                  <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.5]' : ''}`} aria-hidden="true" />
+                  <span className="truncate">{label}</span>
+                </>}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
       </div>
     );
   }
@@ -407,9 +431,31 @@ export const Layout = () => {
       </aside>
 
       {/* 3. MAIN CONTENT AREA */}
-      <main className="flex-1 w-full mx-auto p-4 md:p-8 max-w-md md:max-w-4xl pb-8">
+      <main className="flex-1 w-full mx-auto p-4 md:p-8 max-w-md md:max-w-4xl pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
         <Outlet />
       </main>
+      <nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
+        <div className="mx-auto grid min-h-16 max-w-md grid-cols-4">
+          {[
+            { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+            { to: '/journal', label: 'Journal', icon: BookMarked },
+            { to: '/resources', label: 'Resources', icon: BookOpen },
+            { to: '/mantra-wall', label: 'Freedom Wall', icon: MessageSquareHeart },
+          ].map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              aria-label={label}
+              className={({ isActive }) => `flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors ${isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}
+            >
+              {({ isActive }) => <>
+                <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.5]' : ''}`} aria-hidden="true" />
+                <span className="truncate">{label}</span>
+              </>}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
     </div>
   );
 };
