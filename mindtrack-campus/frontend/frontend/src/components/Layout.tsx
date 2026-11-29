@@ -239,15 +239,15 @@ export const Layout = () => {
             <Outlet />
           </main>
         </div>
-        <nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
-          <div className="mx-auto grid min-h-16 max-w-xl grid-cols-4">
+        <nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border border-b-0 border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
+          <div className="mx-auto grid min-h-16 max-w-xl grid-cols-4 px-2 pt-1">
             {adminMobileNavItems.map(({ to, label, icon: Icon, end }) => (
               <NavLink
                 key={to}
                 to={to}
                 end={end}
                 aria-label={label}
-                className={({ isActive }) => `flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors ${isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}
+                className={({ isActive }) => `flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-semibold transition-colors ${isActive ? 'bg-emerald-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}
               >
                 {({ isActive }) => <>
                   <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.5]' : ''}`} aria-hidden="true" />
@@ -434,8 +434,8 @@ export const Layout = () => {
       <main className="flex-1 w-full mx-auto p-4 md:p-8 max-w-md md:max-w-4xl pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
         <Outlet />
       </main>
-      <nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
-        <div className="mx-auto grid min-h-16 max-w-md grid-cols-4">
+      <nav aria-label="Primary mobile navigation" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border border-b-0 border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(15,23,42,0.08)] backdrop-blur dark:border-slate-800 dark:bg-slate-900/95 md:hidden">
+        <div className="mx-auto grid min-h-16 max-w-md grid-cols-4 px-2 pt-1">
           {[
             { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
             { to: '/journal', label: 'Journal', icon: BookMarked },
@@ -446,7 +446,7 @@ export const Layout = () => {
               key={to}
               to={to}
               aria-label={label}
-              className={({ isActive }) => `flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors ${isActive ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}
+              className={({ isActive }) => `flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-[10px] font-semibold transition-colors ${isActive ? 'bg-emerald-50 text-brand-700 dark:bg-slate-800 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'}`}
             >
               {({ isActive }) => <>
                 <Icon className={`h-5 w-5 ${isActive ? 'stroke-[2.5]' : ''}`} aria-hidden="true" />
