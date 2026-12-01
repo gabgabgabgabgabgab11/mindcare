@@ -556,7 +556,7 @@ export const Journal = () => {
           <div className="absolute -right-6 -top-10 h-36 w-36 rounded-full bg-emerald-700/5 dark:bg-emerald-300/5" aria-hidden="true" />
           <div className="relative flex items-center gap-4">
             <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-200 bg-white/80 text-emerald-800 dark:border-slate-600 dark:bg-slate-800 dark:text-emerald-300"><BookHeart className="h-7 w-7" /></div>
-            <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-800 dark:text-emerald-300">Your little corner</p><h2 className="mt-1 text-2xl font-black text-emerald-950 dark:text-white">My Notebook</h2></div>
+            <div><p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-800 dark:text-emerald-300">My personal space</p><h2 className="mt-1 text-2xl font-black text-emerald-950 dark:text-white">My Notebook</h2></div>
           </div>
           <label className="relative flex flex-wrap items-center gap-2 text-xs font-bold text-emerald-950 dark:text-slate-200">
             Notebook paper
