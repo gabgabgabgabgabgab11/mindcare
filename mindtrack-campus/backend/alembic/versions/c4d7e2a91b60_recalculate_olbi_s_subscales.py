@@ -26,7 +26,7 @@ def upgrade() -> None:
     connection = op.get_bind()
     rows = connection.execute(
         sa.text(
-            """SELECT r.id, r.item_scores
+            """SELECT r.id, a.item_scores
                FROM assessment_results AS r
                JOIN assessment_responses AS a ON a.id = r.response_id
                WHERE r.assessment_code = 'olbi_s'
