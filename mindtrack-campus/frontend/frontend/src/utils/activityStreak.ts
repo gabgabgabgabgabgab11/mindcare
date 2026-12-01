@@ -1,4 +1,4 @@
-import type { JournalEntry, WellnessCheckInResponse } from '../types';
+import type { DailyPulseResponse, JournalEntry, WellnessCheckInResponse } from '../types';
 
 const STREAK_CELEBRATION_KEY = 'mindcare:streak-celebration-pending';
 export const STREAK_CELEBRATION_EVENT = 'mindcare:streak-increased';
@@ -22,13 +22,14 @@ const getLocalDayNumber = (value: string | Date): number | null => {
 export const getActivityStreak = (
   journalEntries: JournalEntry[],
   checkIns: WellnessCheckInResponse[],
+  dailyPulses: DailyPulseResponse[] = [],
   now = new Date(),
 ): number => {
   const today = getLocalDayNumber(now);
   if (today === null) return 0;
 
   const activeDays = new Set<number>();
-  [...journalEntries, ...checkIns].forEach((activity) => {
+  [...journalEntries, ...checkIns, ...dailyPulses].forEach((activity) => {
     const day = getLocalDayNumber(activity.created_at);
     if (day !== null) activeDays.add(day);
   });

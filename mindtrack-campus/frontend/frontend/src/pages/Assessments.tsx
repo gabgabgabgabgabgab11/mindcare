@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
-import { getAssessmentQuestions, submitGad7, submitPhq9, getCurrentUser } from '../services/studentApi';
+import { getAssessmentQuestions, submitGad7, submitOlbiS, submitPhq9, getCurrentUser } from '../services/studentApi';
 import { studentCache } from '../services/studentCache';
 import { getCompanionDisplay, PETS, type CompanionPetState } from '../constants/pets';
 import { getCompanionPetState, setCompanionPetState } from '../utils/petState';
@@ -16,9 +16,12 @@ export const Assessments = () => {
   const { theme } = useTheme();
   const isDarkMode = theme === 'dark';
   
+  const isOlbiS = location.state?.type === 'OLBI-S';
   const isGad7 = location.state?.type === 'GAD-7';
-  const assessmentCode = isGad7 ? 'gad7' : 'phq9';
-  const assessmentName = isGad7 ? 'GAD-7' : 'PHQ-9';
+  const isBaselineFlow = location.state?.baseline === true;
+  const remainingBaseline = Array.isArray(location.state?.remaining) ? location.state.remaining as Array<'phq9' | 'gad7' | 'olbi_s'> : [];
+  const assessmentCode = isOlbiS ? 'olbi_s' : isGad7 ? 'gad7' : 'phq9';
+  const assessmentName = isOlbiS ? 'OLBI-S' : isGad7 ? 'GAD-7' : 'PHQ-9';
 
   const [questionData, setQuestionData] = useState<AssessmentQuestions | null>(null);
   const [isLoadingQuestionData, setIsLoadingQuestionData] = useState(true);
@@ -31,6 +34,29 @@ export const Assessments = () => {
   const [responses, setResponses] = useState<number[]>([]);
   const [result, setResult] = useState<AssessmentResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const recommendationItems = result?.escalated && !isOlbiS
+    ? ['Please connect with campus counseling or a qualified professional as soon as you can.', 'If you may hurt yourself or are in immediate danger, go to the Resources page or contact emergency support now.', 'If possible, tell someone you trust what is going on and ask them to stay with you while you reach support.']
+    : isOlbiS
+    ? (result?.exhaustion_mean ?? 0) > (result?.disengagement_mean ?? 0)
+      ? ['Notice which study situations tend to leave you low on energy, and plan a short recovery break around them.', 'Consider whether your workload or schedule could be adjusted with help from an academic adviser.', 'If feeling drained continues, campus counseling can help you talk through support options.']
+      : (result?.disengagement_mean ?? 0) > (result?.exhaustion_mean ?? 0)
+        ? ['Choose one small study goal that feels personally meaningful or interesting to you.', 'Try changing where or how you study to make one task feel less automatic.', 'If you feel disconnected from your studies, an academic adviser or campus counselor can help you explore options.']
+        : ['Notice which study situations affect your energy and interest, and try one small change that feels manageable.', 'Plan a short break between demanding study tasks.', 'If these reflections concern you, consider talking with an academic adviser or campus counselor.']
+    : isGad7
+      ? result?.severity_band === 'minimal'
+        ? ['Keep using the routines that help you feel settled, such as regular sleep and short breaks.', 'Notice which situations help you feel calm and make room for those when possible.', 'If worries begin to interfere with daily life, campus counseling can help you explore options.']
+        : result?.severity_band === 'mild'
+          ? ['Try a brief grounding exercise when worry starts to build.', 'Write down one worry and a small next step you can take, rather than trying to solve everything at once.', 'If worry continues to affect sleep, classes, or relationships, consider speaking with campus counseling.']
+          : result?.severity_band === 'moderate'
+            ? ['Break a stressful task into one small step and take a short pause between steps.', 'Use a slow breathing or grounding exercise when you notice tension rising.', 'Consider arranging a conversation with campus counseling or a qualified professional for support.']
+            : ['Reach out to campus counseling or a qualified professional to talk through the anxiety you have been experiencing.', 'For today, focus on one manageable task and ask someone you trust for practical support.', 'If you feel unsafe or need urgent help, visit the Resources page or contact campus support now.']
+      : result?.severity_band === 'minimal'
+        ? ['Keep the healthy routines that support your mood, including rest, movement, and time with people you enjoy.', 'Make a note of activities that help you feel engaged or refreshed.', 'If your mood changes or begins to affect daily life, campus counseling is available.']
+        : result?.severity_band === 'mild'
+          ? ['Choose one small enjoyable or meaningful activity to include in your day.', 'Try keeping a simple sleep and activity routine for the next few days.', 'If low mood continues or begins to interfere with school or relationships, consider campus counseling.']
+          : result?.severity_band === 'moderate'
+            ? ['Set one small, realistic task for today and give yourself credit for completing it.', 'Reach out to someone you trust and let them know what kind of support would help.', 'Consider speaking with campus counseling or a qualified professional about how you have been feeling.']
+            : ['Please consider contacting campus counseling or a qualified professional soon to discuss how you have been feeling.', 'Ask someone you trust to stay connected with you and help with practical next steps.', 'If you may hurt yourself or are in immediate danger, go to the Resources page or contact emergency support now.'];
 
   // Companion state
   const cachedData = studentCache.dashboard;
@@ -132,9 +158,11 @@ export const Assessments = () => {
 
     try {
       setIsSubmitting(true);
-      const submittedResult = isGad7
-        ? await submitGad7({ responses: nextResponses })
-        : await submitPhq9({ responses: nextResponses });
+      const submittedResult = isOlbiS
+        ? await submitOlbiS({ responses: nextResponses })
+        : isGad7
+          ? await submitGad7({ responses: nextResponses })
+          : await submitPhq9({ responses: nextResponses });
       setResult(submittedResult);
       setIsCompleted(true);
     } catch {
@@ -143,6 +171,16 @@ export const Assessments = () => {
       setIsSubmitting(false);
       setIsFading(false);
     }
+  };
+
+  const continueBaseline = () => {
+    const [next, ...remaining] = remainingBaseline;
+    if (!next) {
+      navigate('/dashboard', { replace: true });
+      return;
+    }
+    const type = next === 'olbi_s' ? 'OLBI-S' : next === 'gad7' ? 'GAD-7' : 'PHQ-9';
+    navigate('/assessments', { replace: true, state: { type, baseline: true, remaining } });
   };
 
   return (
@@ -317,16 +355,31 @@ export const Assessments = () => {
             </div>
 
             <span className="text-xs font-bold text-brand-600 dark:text-brand-400 uppercase tracking-widest mb-2 relative z-10">
-              {result?.severity_band ?? 'Submitted'}
+              {isOlbiS ? 'Study reflection' : result?.severity_band ?? 'Submitted'}
             </span>
             <h1 className="text-2xl font-black text-gray-900 dark:text-white mb-3 relative z-10">Your current wellness reflection</h1>
             
-            <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed mb-6 relative z-10">
-              <span className="block">
-                Your {assessmentName} results fall in the <span className="capitalize">{result?.severity_band.replaceAll('_', ' ') ?? 'submitted'}</span> range.
-              </span>
-              <span className="block">This reflects recent {isGad7 ? 'anxiety' : 'mood'} symptoms; it is not a diagnosis.</span>
-            </p>
+            {isOlbiS ? (
+              <div className="w-full mb-6 relative z-10 text-left">
+                <p className="text-sm text-gray-600 dark:text-slate-300 leading-relaxed mb-4">These scores describe two parts of your study experience. They are for reflection only and have no clinical cutoff.</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl bg-brand-50 dark:bg-brand-950/40 p-4"><p className="text-xs text-gray-500 dark:text-slate-400">Study exhaustion</p><p className="text-2xl font-black text-brand-700 dark:text-brand-300">{result?.exhaustion_mean?.toFixed(2)} <span className="text-xs font-semibold">/ 4</span></p></div>
+                  <div className="rounded-2xl bg-brand-50 dark:bg-brand-950/40 p-4"><p className="text-xs text-gray-500 dark:text-slate-400">Study disengagement</p><p className="text-2xl font-black text-brand-700 dark:text-brand-300">{result?.disengagement_mean?.toFixed(2)} <span className="text-xs font-semibold">/ 4</span></p></div>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mt-3">Higher scores reflect more exhaustion or disengagement after scoring. There is no cutoff, and this is not a burnout diagnosis.</p>
+              </div>
+            ) : (
+              <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed mb-6 relative z-10">
+                <span className="block">Your {assessmentName} results fall in the <span className="capitalize">{result?.severity_band.replaceAll('_', ' ') ?? 'submitted'}</span> range.</span>
+                <span className="block">This reflects recent {isGad7 ? 'anxiety' : 'mood'} symptoms; it is not a diagnosis.</span>
+              </p>
+            )}
+
+            {result?.escalated && !isOlbiS && (
+              <Button onClick={() => navigate('/resources')} variant="primary" className="w-full mb-5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl py-3 shadow-md border-none text-sm relative z-10 cursor-pointer">
+                Open support resources
+              </Button>
+            )}
 
             <section className="w-full bg-brand-50/50 dark:bg-brand-950/30 border border-brand-100 dark:border-brand-900/50 rounded-2xl mb-8 text-left relative z-10 overflow-hidden">
               <button
@@ -346,30 +399,18 @@ export const Assessments = () => {
               </button>
               {isRecommendationsOpen && (
               <ul id="supportive-recommendations-list" className="flex flex-col gap-3 px-5 pb-5">
-                <li className="flex items-start gap-3">
+                {recommendationItems.map((recommendation) => <li key={recommendation} className="flex items-start gap-3">
                   <div className="mt-0.5 text-brand-500 dark:text-brand-400 shrink-0">
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
                   </div>
-                  <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">Take a short break today and allow yourself to rest without guilt.</p>
-                </li>
-                <li className="flex items-start gap-3">
-                  <div className="mt-0.5 text-brand-500 dark:text-brand-400 shrink-0">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
-                  </div>
-                  <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">Talk to someone you trust — a friend, family member, or classmate.</p>
-                </li>
-                <li className="flex items-start gap-3">
-                  <div className="mt-0.5 text-brand-500 dark:text-brand-400 shrink-0">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7"></path></svg>
-                  </div>
-                  <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">Consider reaching out to PUP Santa Maria campus counseling if you ever need extra support.</p>
-                </li>
+                  <p className="text-sm text-gray-700 dark:text-slate-300 leading-relaxed">{recommendation}</p>
+                </li>)}
               </ul>
               )}
             </section>
 
-            <Button onClick={() => navigate('/dashboard')} variant="primary" className="w-full bg-brand-600 hover:bg-brand-700 text-white rounded-xl py-3.5 shadow-md border-none text-sm relative z-10 cursor-pointer shadow-brand-600/20">
-              Back to Dashboard
+            <Button onClick={isBaselineFlow ? continueBaseline : () => navigate('/dashboard')} variant="primary" className="w-full bg-brand-600 hover:bg-brand-700 text-white rounded-xl py-3.5 shadow-md border-none text-sm relative z-10 cursor-pointer shadow-brand-600/20">
+              {isBaselineFlow ? (remainingBaseline.length ? 'Continue baseline' : 'Finish baseline') : 'Back to Dashboard'}
             </Button>
 
             <p className="text-[10px] text-gray-400 dark:text-slate-500 mt-6 relative z-10 text-center max-w-62.5">

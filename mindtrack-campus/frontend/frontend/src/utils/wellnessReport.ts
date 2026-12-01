@@ -27,13 +27,18 @@ export function buildWellnessReportSections(data: WellnessReportData): ReportSec
   }, {
     title: 'Campus participation', headers: ['Metric', 'Value'], rows: o ? [
       ['Students', o.total_students], ['Assessments', o.assessment_count], ['Assessment participation', rate(o.assessment_participation_rate)],
-      ['Mood check-ins', o.checkin_count], ['Check-in participation', rate(o.checkin_participation_rate)],
+      ['Check-ins (mood logs and Daily Wellness Pulse)', o.checkin_count], ['Check-in participation', rate(o.checkin_participation_rate)],
       ['Journal entries', o.journal_count], ['Journal participation', rate(o.journal_participation_rate)], ['Follow-up flags', o.follow_up_flags],
     ] : [],
   }];
   sections.push({ title: 'Screening summaries', headers: ['Metric', 'Value'],
-    note: s?.cohort_hidden ? 'Screening values withheld because the cohort is below the privacy threshold.' : 'Scores are aggregate screening summaries, not individual diagnoses.',
-    rows: s?.cohort_hidden ? [['Screening values', 'Hidden']] : s ? [['Sample size', s.sample_size], ['Average PHQ-9', average(s.average_phq9)], ['Average GAD-7', average(s.average_gad7)]] : [],
+    rows: s?.cohort_hidden ? [['Screening values', 'Hidden']] : s ? [
+      ['Sample size', s.sample_size], ['Average PHQ-9', average(s.average_phq9)], ['Average GAD-7', average(s.average_gad7)],
+      ['OLBI-S study exhaustion mean /4', s.olbi_s_cohort_hidden ? 'Hidden' : average(s.olbi_s_exhaustion_mean)],
+      ['OLBI-S study disengagement mean /4', s.olbi_s_cohort_hidden ? 'Hidden' : average(s.olbi_s_disengagement_mean)],
+      ['OLBI-S student respondents', s.olbi_s_sample_size],
+    ] : [],
+    note: s?.cohort_hidden ? 'Screening values withheld because the cohort is below the privacy threshold.' : 'Scores are aggregate screening summaries, not individual diagnoses. OLBI-S means are descriptive only, subject to their own privacy threshold; no cutoff or priority flag is applied.',
   });
   if (s && !s.cohort_hidden) {
     for (const [title, distribution] of [['PHQ-9 distribution', s.phq9_distribution], ['GAD-7 distribution', s.gad7_distribution]] as const) {

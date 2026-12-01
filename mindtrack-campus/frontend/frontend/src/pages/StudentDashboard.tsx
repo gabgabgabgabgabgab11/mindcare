@@ -1,18 +1,15 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Frown, Meh, Smile } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
-import { getCurrentUser, listJournalEntries, listWellnessCheckIns, getWellnessPriority, submitWellnessCheckIn, updateProfile } from '../services/studentApi';
+import { getCurrentUser, getDailyPulseToday, listDailyPulses, listJournalEntries, listWellnessCheckIns, getWellnessPriority, updateProfile } from '../services/studentApi';
 import { studentCache } from '../services/studentCache';
 import { getCompanionDisplay, getTimeBasedGreeting, PETS, type CompanionPetState } from '../constants/pets';
 import { getCompanionPetState, setCompanionPetState } from '../utils/petState';
 import { useTheme } from '../contexts/useTheme';
-import type { JournalEntry, MoodScore, WellnessCheckInResponse } from '../types';
 import {
   consumePendingStreakCelebration,
   getActivityStreak,
-  queueStreakCelebration,
   STREAK_CELEBRATION_EVENT,
 } from '../utils/activityStreak';
 
@@ -25,10 +22,7 @@ export const StudentDashboard = () => {
   const { isNight } = getTimeBasedGreeting(currentHour);
   const isRestingTime = isNight || isDarkMode;
 
-  const [selectedMood, setSelectedMood] = useState<string | null>(null);
-  const [isSavingMood, setIsSavingMood] = useState(false);
-  const [moodSaved, setMoodSaved] = useState(false);
-  const [moodError, setMoodError] = useState<string | null>(null);
+  const [dailyPulseCompleted, setDailyPulseCompleted] = useState(false);
 
   // Dynamic companion state (sleeping, idle, happy) synced globally
   const [petState, setPetState] = useState<CompanionPetState>(() => getCompanionPetState(isDarkMode, currentHour));
@@ -43,10 +37,10 @@ export const StudentDashboard = () => {
   const [petNickname, setPetNicknameState] = useState<string>(cached?.user.companion_nickname ?? '');
   const [isNicknameModalOpen, setIsNicknameModalOpen] = useState(false);
   const [nicknameInput, setNicknameInput] = useState('');
-  const [journalStreak, setJournalStreak] = useState(cached ? getActivityStreak(cached.journalEntries, cached.checkIns) : 0);
+  const [journalStreak, setJournalStreak] = useState(cached ? getActivityStreak(cached.journalEntries, cached.checkIns, cached.dailyPulses) : 0);
   const [isStreakCelebrating, setIsStreakCelebrating] = useState(false);
   const streakCelebrationTimer = useRef<number | null>(null);
-  const [checkinCount, setCheckinCount] = useState(cached ? cached.checkIns.length : 0);
+  const [checkinCount, setCheckinCount] = useState(cached ? cached.checkIns.length + cached.dailyPulses.length : 0);
   const [isLoadingDashboard, setIsLoadingDashboard] = useState(!cached);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
 
@@ -99,8 +93,8 @@ export const StudentDashboard = () => {
       setCompanionPet(studentCache.dashboard.user.companion_pet ?? null);
       setPetNicknameState(studentCache.dashboard.user.companion_nickname ?? '');
       let active = true;
-      getCurrentUser()
-        .then((user) => {
+      Promise.all([getCurrentUser(), getDailyPulseToday()])
+        .then(([user, pulseStatus]) => {
           if (!active) return;
           if (studentCache.dashboard) {
             studentCache.dashboard.user = user;
@@ -109,28 +103,31 @@ export const StudentDashboard = () => {
           setUserName(getGreetingName(user));
           setCompanionPet(user.companion_pet ?? null);
           setPetNicknameState(user.companion_nickname ?? '');
+          setDailyPulseCompleted(pulseStatus.completed);
         })
         .catch(() => undefined);
       return () => { active = false; };
     }
 
     let active = true;
-    Promise.all([getCurrentUser(), listJournalEntries(), listWellnessCheckIns(), getWellnessPriority()])
-      .then(([user, entries, checkins, priority]) => {
+    Promise.all([getCurrentUser(), listJournalEntries(), listWellnessCheckIns(), getWellnessPriority(), listDailyPulses(), getDailyPulseToday()])
+      .then(([user, entries, checkins, priority, pulses, pulseStatus]) => {
         if (!active) return;
         const now = new Date();
         studentCache.dashboard = {
           user,
           journalEntries: entries,
           checkIns: checkins,
+          dailyPulses: pulses,
           wellnessPriority: priority,
           lastRefreshed: now,
         };
         setUserName(getGreetingName(user));
         setCompanionPet(user.companion_pet ?? null);
         setPetNicknameState(user.companion_nickname ?? '');
-        setJournalStreak(getActivityStreak(entries, checkins));
-        setCheckinCount(checkins.length);
+        setJournalStreak(getActivityStreak(entries, checkins, pulses));
+        setCheckinCount(checkins.length + pulses.length);
+        setDailyPulseCompleted(pulseStatus.completed);
       })
       .catch(() => { if (active) setDashboardError('Some dashboard data could not be loaded.'); })
       .finally(() => { if (active) setIsLoadingDashboard(false); });
@@ -197,7 +194,7 @@ export const StudentDashboard = () => {
       if (studentCache.dashboard) studentCache.dashboard.user = updated;
       setIsNicknameModalOpen(false);
     } catch {
-      setMoodError('Nickname could not be saved. Please try again.');
+      setDashboardError('Nickname could not be saved. Please try again.');
     }
   };
 
@@ -209,52 +206,7 @@ export const StudentDashboard = () => {
       if (studentCache.dashboard) studentCache.dashboard.user = updated;
       setIsNicknameModalOpen(false);
     } catch {
-      setMoodError('Nickname could not be reset. Please try again.');
-    }
-  };
-
-  const handleMoodSelect = async (mood: string) => {
-    setSelectedMood(mood);
-    setIsSavingMood(true);
-    setMoodSaved(false);
-    setMoodError(null);
-    // Logging mood cheers up the companion!
-    setCompanionPetState('happy');
-    setPetState('happy');
-
-    const moodScores: Record<string, MoodScore> = { good: 4, okay: 3, struggling: 2 };
-    try {
-      const cachedDashboard = studentCache.dashboard;
-      let journalEntries: JournalEntry[];
-      let checkIns: WellnessCheckInResponse[];
-      if (cachedDashboard) {
-        journalEntries = cachedDashboard.journalEntries;
-        checkIns = cachedDashboard.checkIns;
-      } else {
-        try {
-          [journalEntries, checkIns] = await Promise.all([listJournalEntries(), listWellnessCheckIns()]);
-        } catch {
-          journalEntries = [];
-          checkIns = [];
-        }
-      }
-      const previousStreak = getActivityStreak(journalEntries, checkIns);
-      const result = await submitWellnessCheckIn({ mood_score: moodScores[mood] });
-      const nextCheckIns = [...checkIns, result];
-      const nextStreak = getActivityStreak(journalEntries, nextCheckIns);
-      setMoodSaved(true);
-      setCheckinCount((prev) => prev + 1);
-      setJournalStreak(nextStreak);
-      // Keep cache in sync so the updated count persists on re-visits
-      if (cachedDashboard) {
-        cachedDashboard.checkIns = nextCheckIns;
-      }
-      if (nextStreak > previousStreak) queueStreakCelebration();
-      setTimeout(() => setMoodSaved(false), 2500);
-    } catch {
-      setMoodError('Mood could not be saved.');
-    } finally {
-      setIsSavingMood(false);
+      setDashboardError('Nickname could not be reset. Please try again.');
     }
   };
 
@@ -406,57 +358,22 @@ export const StudentDashboard = () => {
         {/* LEFT COLUMN (Takes up more space on desktop) */}
         <div className="md:col-span-8 flex flex-col gap-6">
           
-          {/* 2. QUICK MOOD CHECK-IN WIDGET */}
           <Card data-tour="mood-checkin" className="p-6 md:p-8 rounded-3xl shadow-sm border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900">
-            <div className="flex items-center justify-between mb-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="text-lg font-bold text-gray-900 dark:text-white">How are you feeling?</h2>
-                <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">Log your current mood to track your baseline.</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-brand-700 dark:text-brand-300">Daily reflection</p>
+                <h2 className="mt-1 text-lg font-bold text-gray-900 dark:text-white">Daily Wellness Pulse</h2>
+                <p className="mt-1 max-w-xl text-xs leading-relaxed text-gray-500 dark:text-slate-400">Six brief questions about today, separate from your full baseline assessments.</p>
+                {dailyPulseCompleted && <p className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">You’ve completed today’s pulse.</p>}
               </div>
-              {isSavingMood && (
-                <span className="text-xs font-bold text-brand-600 dark:text-brand-400 animate-pulse bg-brand-50 dark:bg-brand-950/60 px-3 py-1 rounded-full">Saving...</span>
-              )}
-              {moodSaved && (
-                <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1 rounded-full">Mood logged! ✓</span>
-              )}
-              {moodError && <span className="text-xs font-bold text-red-600">{moodError}</span>}
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
-              {/* Positive Mood */}
-              <button 
-                onClick={() => handleMoodSelect('good')}
-                disabled={isSavingMood || isLoadingDashboard}
-                className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-0.5 active:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100 disabled:hover:translate-y-0 ${selectedMood === 'good' ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40 shadow-sm' : 'border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-emerald-200 hover:bg-emerald-50/70 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/30'}`}
-              >
-                <Smile className="w-8 h-8 mb-2 text-emerald-500 dark:text-emerald-400" strokeWidth={2.5} aria-hidden="true" />
-                <span className={`text-xs font-bold ${selectedMood === 'good' ? 'text-emerald-700 dark:text-emerald-300' : 'text-gray-500 dark:text-slate-400'}`}>Good</span>
-              </button>
-              
-              {/* Neutral Mood */}
-              <button 
-                onClick={() => handleMoodSelect('okay')}
-                disabled={isSavingMood || isLoadingDashboard}
-                className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-0.5 active:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100 disabled:hover:translate-y-0 ${selectedMood === 'okay' ? 'border-slate-400 bg-slate-50 dark:border-slate-500 dark:bg-slate-700/70 shadow-sm' : 'border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-slate-300 hover:bg-slate-50 dark:hover:border-slate-600 dark:hover:bg-slate-700/50'}`}
-              >
-                <Meh className="w-8 h-8 mb-2 text-slate-500 dark:text-slate-400" strokeWidth={2.5} aria-hidden="true" />
-                <span className={`text-xs font-bold ${selectedMood === 'okay' ? 'text-slate-700 dark:text-slate-200' : 'text-gray-500 dark:text-slate-400'}`}>Okay</span>
-              </button>
-
-              {/* Struggling Mood */}
-              <button 
-                onClick={() => handleMoodSelect('struggling')}
-                disabled={isSavingMood || isLoadingDashboard}
-                className={`flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all duration-200 ease-out hover:scale-105 hover:-translate-y-0.5 active:scale-[1.02] disabled:opacity-60 disabled:hover:scale-100 disabled:hover:translate-y-0 ${selectedMood === 'struggling' ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/40 shadow-sm' : 'border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-800/80 hover:border-sky-200 hover:bg-sky-50/70 dark:hover:border-sky-800 dark:hover:bg-sky-950/30'}`}
-              >
-                <Frown className="w-8 h-8 mb-2 text-sky-500 dark:text-sky-400" strokeWidth={2.5} aria-hidden="true" />
-                <span className={`text-xs font-bold ${selectedMood === 'struggling' ? 'text-sky-700 dark:text-sky-300' : 'text-gray-500 dark:text-slate-400'}`}>Struggling</span>
-              </button>
+              <Button onClick={() => navigate('/check-in')} variant="primary" className="shrink-0 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700">
+                {dailyPulseCompleted ? 'View today’s pulse' : 'Start today’s pulse'}
+              </Button>
             </div>
           </Card>
 
           {/* 3. ASSESSMENTS GRID */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             
             {/* PHQ-9 Card */}
             <Card data-tour="assessment-phq9" className="p-6 rounded-3xl shadow-sm border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between h-full group hover:border-brand-200 dark:hover:border-brand-800 transition-colors">
@@ -465,7 +382,8 @@ export const StudentDashboard = () => {
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
                 </div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1">Reflect on your mood and emotional well-being over the past two weeks</h3>
-                <p className="text-xs text-gray-500 dark:text-slate-400 mb-6 leading-relaxed">The Patient Health Questionnaire-9 is a nine-question screening about depression symptoms over the past two weeks. It can support reflection, but it does not diagnose depression.</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mb-2 leading-relaxed">The Patient Health Questionnaire-9 is a nine-question screening about depression symptoms over the past two weeks. It can support reflection, but it does not diagnose depression.</p>
+                <a className="text-[10px] text-brand-700 dark:text-brand-300 underline underline-offset-2" href="https://pmc.ncbi.nlm.nih.gov/articles/PMC1495268/" target="_blank" rel="noreferrer">Source: Kroenke, Spitzer &amp; Williams (2001)</a>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button
@@ -487,7 +405,8 @@ export const StudentDashboard = () => {
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 </div>
                 <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1">Explore how anxiety may be affecting you and identify triggers</h3>
-                <p className="text-xs text-gray-500 dark:text-slate-400 mb-6 leading-relaxed">The Generalized Anxiety Disorder-7 is a seven-question screening about anxiety symptoms over the past two weeks. It can support reflection, but it does not diagnose an anxiety disorder.</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mb-2 leading-relaxed">The Generalized Anxiety Disorder-7 is a seven-question screening about anxiety symptoms over the past two weeks. It can support reflection, but it does not diagnose an anxiety disorder.</p>
+                <a className="text-[10px] text-blue-700 dark:text-blue-300 underline underline-offset-2" href="https://doi.org/10.1001/archinte.166.10.1092" target="_blank" rel="noreferrer">Source: Spitzer, Kroenke, Williams &amp; Löwe (2006)</a>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <button
@@ -499,6 +418,22 @@ export const StudentDashboard = () => {
                 <button type="button" onClick={() => navigate('/resources')} className="text-xs font-bold text-slate-600 hover:text-blue-700 dark:text-slate-300 dark:hover:text-blue-300 transition-colors">
                   Learn about GAD-7
                 </button>
+              </div>
+            </Card>
+
+            {/* OLBI-S study reflection */}
+            <Card className="p-6 rounded-3xl shadow-sm border-gray-100 dark:border-slate-800 bg-white dark:bg-slate-900 flex flex-col justify-between h-full group hover:border-amber-200 dark:hover:border-amber-800 transition-colors">
+              <div>
+                <div className="w-10 h-10 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 rounded-xl flex items-center justify-center mb-4">📚</div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white mb-1">Reflect on energy and connection in your studies</h3>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mb-2 leading-relaxed">The 16-item OLBI-Student version asks about study exhaustion and disengagement. It is for reflection only; it has no clinical cutoff and does not diagnose burnout.</p>
+                <a className="text-[10px] text-amber-800 dark:text-amber-300 underline underline-offset-2" href="https://doi.org/10.1016/j.burn.2014.11.001" target="_blank" rel="noreferrer">Source: Reis et al. (2015)</a>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 mt-5">
+                <button onClick={() => navigate('/assessments', { state: { type: 'OLBI-S' } })} className="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-200 transition-colors uppercase tracking-wider">
+                  Start Check <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                </button>
+                <button type="button" onClick={() => navigate('/resources')} className="text-xs font-bold text-slate-600 hover:text-amber-700 dark:text-slate-300 dark:hover:text-amber-300 transition-colors">Learn about OLBI-S</button>
               </div>
             </Card>
 

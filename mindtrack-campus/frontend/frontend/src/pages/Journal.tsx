@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Archive, ArchiveRestore, ArrowLeft, BookHeart, Camera, FolderPlus, ImagePlus, NotebookPen, Search, Sparkles, Sticker, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, BookHeart, Camera, FolderPlus, HeartHandshake, ImagePlus, NotebookPen, Search, Sparkles, Sticker, X } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
 import { CompanionHeader } from '../components/CompanionHeader';
@@ -14,13 +14,14 @@ import {
   listJournalEntries,
   listJournalFolders,
   listWellnessCheckIns,
+  listDailyPulses,
   setJournalEntryArchived,
   updateJournalEntry,
   updateJournalFolder,
 } from '../services/studentApi';
 import { studentCache } from '../services/studentCache';
 import { getActivityStreak, queueStreakCelebration } from '../utils/activityStreak';
-import type { JournalAnalysis, JournalDecoration, JournalEntry, JournalFolder, WellnessCheckInResponse } from '../types';
+import type { DailyPulseResponse, JournalAnalysis, JournalDecoration, JournalEntry, JournalFolder, WellnessCheckInResponse } from '../types';
 
 type NotebookTheme = 'paper' | 'sage' | 'lavender';
 type PaperType = 'ruled' | 'dotted' | 'grid' | 'blank';
@@ -446,14 +447,15 @@ export const Journal = () => {
     try {
       let previousEntries: JournalEntry[] = studentCache.dashboard?.journalEntries ?? pastEntries;
       let previousCheckIns: WellnessCheckInResponse[] = studentCache.dashboard?.checkIns ?? [];
+      let previousPulses: DailyPulseResponse[] = studentCache.dashboard?.dailyPulses ?? [];
       if (!studentCache.dashboard && !editingEntryId) {
         try {
-          [previousEntries, previousCheckIns] = await Promise.all([listJournalEntries(), listWellnessCheckIns()]);
+          [previousEntries, previousCheckIns, previousPulses] = await Promise.all([listJournalEntries(), listWellnessCheckIns(), listDailyPulses()]);
         } catch {
           // A streak-history refresh should not prevent saving a page.
         }
       }
-      const previousStreak = getActivityStreak(previousEntries, previousCheckIns);
+      const previousStreak = getActivityStreak(previousEntries, previousCheckIns, previousPulses);
       const payload = {
         content: entry.trim(),
         title: title.trim() || null,
@@ -466,7 +468,7 @@ export const Journal = () => {
       const nextEntries = editingEntryId
         ? previousEntries.map((item) => item.id === savedPage.id ? savedPage : item)
         : [savedPage, ...previousEntries.filter((item) => item.id !== savedPage.id)];
-      const nextStreak = getActivityStreak(nextEntries, previousCheckIns);
+      const nextStreak = getActivityStreak(nextEntries, previousCheckIns, previousPulses);
       setPastEntries((current) => editingEntryId
         ? current.map((item) => item.id === savedPage.id ? savedPage : item)
         : [savedPage, ...current.filter((item) => item.id !== savedPage.id)]);
@@ -678,6 +680,20 @@ export const Journal = () => {
             className="w-full rounded-none border-0 bg-transparent px-1 py-2 text-[15px] leading-8 text-slate-800 outline-none focus:ring-0 dark:text-slate-100"
           />
         </div>
+        <aside className="mt-5 flex flex-col gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/80 p-4 text-left dark:border-emerald-900/70 dark:bg-emerald-950/35 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300">
+              <HeartHandshake className="h-4.5 w-4.5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-sm font-extrabold text-emerald-950 dark:text-emerald-100">Need extra support?</h2>
+              <p className="mt-1 text-xs leading-5 text-emerald-900/80 dark:text-emerald-200/85">MindCare is not an emergency service. View the available campus and wellness support options whenever you need them.</p>
+            </div>
+          </div>
+          <Button type="button" variant="secondary" onClick={() => navigate('/resources')} className="shrink-0 rounded-xl border-emerald-200 bg-white text-xs font-bold text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-slate-900 dark:text-emerald-200 dark:hover:bg-emerald-950">
+            View support options
+          </Button>
+        </aside>
         {decorations.some((decoration) => decoration.kind !== 'washi' && decoration.position === undefined) && (
           <div className="mt-4 flex flex-wrap items-start gap-3">
             {decorations.filter((decoration) => decoration.kind !== 'washi' && decoration.position === undefined).map((decoration) => (
@@ -762,7 +778,7 @@ export const Journal = () => {
             <h2 className="text-xl font-black text-slate-900 dark:text-white">Reflection Insight</h2><p className="mt-1 text-xs text-slate-500">Based on the general emotional tone of your writing:</p>
             <div className="my-5 flex w-full flex-col items-center rounded-2xl bg-slate-50 p-4 dark:bg-slate-800"><span className="text-3xl">☁️</span><span className="mt-1 font-bold text-slate-900 dark:text-white">{analysis?.sentiment_label ?? 'Pending'}</span><span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">emotional expression</span></div>
             <p className="mb-6 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{analysis?.disclaimer ?? 'Your page was saved. This reflection is not a diagnosis.'}</p>
-            <div className="flex w-full flex-col gap-2"><Button onClick={() => navigate('/support')} variant="secondary" className="w-full rounded-xl">Talk to a Counselor</Button><Button onClick={handleFinish} className="w-full rounded-xl bg-emerald-700 text-white hover:bg-emerald-800">Back to my notebook</Button></div>
+            <div className="flex w-full flex-col gap-2"><Button onClick={() => navigate('/resources')} variant="secondary" className="w-full rounded-xl">View support options</Button><Button onClick={handleFinish} className="w-full rounded-xl bg-emerald-700 text-white hover:bg-emerald-800">Back to my notebook</Button></div>
           </>}
         </div>
       </div>}

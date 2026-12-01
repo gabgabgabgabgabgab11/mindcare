@@ -163,7 +163,7 @@ function exportCsv(
     lines.push(`Total Students,${overview.total_students}`);
     lines.push(`Assessment Count,${overview.assessment_count}`);
     lines.push(`Students with at least one screening,${overview.assessment_student_count} of ${overview.total_students} (${formatRate(overview.assessment_participation_rate)})`);
-    lines.push(`Check-in Count,${overview.checkin_count}`);
+    lines.push(`Check-in Count (mood logs and Daily Wellness Pulse),${overview.checkin_count}`);
     lines.push(`Students with at least one check-in,${overview.checkin_student_count} of ${overview.total_students} (${formatRate(overview.checkin_participation_rate)})`);
     lines.push(`Journal Count,${overview.journal_count}`);
     lines.push(`Students with at least one journal entry,${overview.journal_student_count} of ${overview.total_students} (${formatRate(overview.journal_participation_rate)})`);
@@ -174,6 +174,14 @@ function exportCsv(
     lines.push(`Sample Size,${screening.sample_size}`);
     lines.push(`Average PHQ-9,${formatAvg(screening.average_phq9)}`);
     lines.push(`Average GAD-7,${formatAvg(screening.average_gad7)}`);
+    if (screening.olbi_s_cohort_hidden) {
+      lines.push(`OLBI-S study exhaustion mean,hidden (fewer than ${overview?.min_cohort_size ?? 5} respondents)`);
+      lines.push(`OLBI-S study disengagement mean,hidden (fewer than ${overview?.min_cohort_size ?? 5} respondents)`);
+    } else {
+      lines.push(`OLBI-S study exhaustion mean /4,${formatAvg(screening.olbi_s_exhaustion_mean)}`);
+      lines.push(`OLBI-S study disengagement mean /4,${formatAvg(screening.olbi_s_disengagement_mean)}`);
+      lines.push(`OLBI-S student respondents,${screening.olbi_s_sample_size}`);
+    }
     lines.push('');
     lines.push('PHQ-9 Distribution');
     lines.push('Band,Count');
@@ -803,6 +811,7 @@ export const AdminAnalytics = () => {
         ) : screening?.cohort_hidden ? (
           <CohortHiddenBanner minSize={overview?.min_cohort_size ?? 5} />
         ) : (
+          <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* PHQ-9 Average */}
             <Card className="p-5 border border-slate-200 dark:border-slate-800 shadow-none bg-white dark:bg-slate-900">
@@ -886,6 +895,24 @@ export const AdminAnalytics = () => {
               )}
             </Card>
           </div>
+          <div className="grid grid-cols-1 mt-4">
+            <Card className="p-5 border border-slate-200 dark:border-slate-800 shadow-none bg-white dark:bg-slate-900">
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">Study experience (OLBI-S)</h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Group averages from student responses. These are descriptive, not a burnout diagnosis or priority flag.</p>
+              {screening?.olbi_s_cohort_hidden ? (
+                <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">Hidden to protect privacy. At least {overview?.min_cohort_size ?? 5} students must respond before group averages appear.</p>
+              ) : (screening?.olbi_s_sample_size ?? 0) === 0 ? (
+                <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">No OLBI-S responses in this reporting period.</p>
+              ) : (
+                <div className="mt-4 flex flex-wrap gap-8">
+                  <div><p className="text-[11px] text-slate-500 dark:text-slate-400">Study exhaustion mean</p><p className="text-2xl font-black text-amber-700 dark:text-amber-300">{screening?.olbi_s_exhaustion_mean?.toFixed(2)} <span className="text-xs font-semibold">/ 4</span></p></div>
+                  <div><p className="text-[11px] text-slate-500 dark:text-slate-400">Study disengagement mean</p><p className="text-2xl font-black text-brand-700 dark:text-brand-300">{screening?.olbi_s_disengagement_mean?.toFixed(2)} <span className="text-xs font-semibold">/ 4</span></p></div>
+                  <p className="self-end text-[11px] text-slate-500 dark:text-slate-400">{screening?.olbi_s_sample_size} students responded · Higher means reflect more exhaustion or disengagement after scoring. No cutoff is applied.</p>
+                </div>
+              )}
+            </Card>
+          </div>
+          </>
         )}
       </div>
 

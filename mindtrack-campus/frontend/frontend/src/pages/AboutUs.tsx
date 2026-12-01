@@ -42,7 +42,7 @@ const TEAM_MEMBERS = [
     name: 'Emmanuel Gabriel R. Lasdoce',
     title: 'CEO & FOUNDER',
     role: 'Full Stack Developer',
-    description: 'Contribution details to be provided.',
+    description: 'Responsible for developing MindCare’s frontend and backend, connecting the system’s features, managing data, and helping the platform work as one.',
     photo: PROFILE_PHOTOS.emmanuel,
     linkedin: LINKEDIN_PROFILE_URLS.emmanuel,
     email: 'aldrincantiga30@gmail.com',
@@ -52,7 +52,7 @@ const TEAM_MEMBERS = [
     name: 'Aldrin C. Cantiga',
     title: 'CO-FOUNDER',
     role: 'Frontend Developer',
-    description: 'Contribution details to be provided.',
+    description: 'Designs and develops MindCare’s user interface, including layouts and interactions that help make the system clear and easy to use.',
     photo: PROFILE_PHOTOS.aldrin,
     linkedin: LINKEDIN_PROFILE_URLS.aldrin,
     email: 'aldrincantiga30@gmail.com',
@@ -62,7 +62,7 @@ const TEAM_MEMBERS = [
     name: 'Aira Joy L. Dela Cruz',
     title: 'CO-FOUNDER',
     role: 'Data Analyst',
-    description: 'Contribution details to be provided.',
+    description: 'Organizes, analyzes, and interprets system data, then helps present it in reports and visual summaries about student wellness activity.',
     photo: PROFILE_PHOTOS.aira,
     linkedin: LINKEDIN_PROFILE_URLS.aira,
     email: 'airajoydelaCruz30@gmail.com',
@@ -72,7 +72,7 @@ const TEAM_MEMBERS = [
     name: 'Kevin S. De Jesus',
     title: 'CO-FOUNDER',
     role: 'QA Tester',
-    description: 'Contribution details to be provided.',
+    description: 'Tests MindCare’s features to find errors, checks expected behavior, and helps improve the reliability and ease of use.',
     photo: PROFILE_PHOTOS.kevin,
     linkedin: LINKEDIN_PROFILE_URLS.kevin,
     email: 'dejesus.kevinkevin2004@gmail.com',
@@ -381,7 +381,7 @@ export const AboutUs = () => {
             <SectionHeading
               label="THE PROPONENTS"
               title="Meet the team"
-              description="The student founders and developers behind the MindCare capstone project."
+              description="The student founders and developers behind MindCare, working together to build a web-based mental wellness monitoring and peer support system for academic institutions."
               id="team-heading"
               bubble="Meet the creators! 👥"
             />

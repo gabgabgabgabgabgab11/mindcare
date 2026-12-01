@@ -65,3 +65,35 @@ class Gad7HistoryItem(BaseModel):
     escalated: bool
     created_at: datetime
 
+
+class OlbiSQuestionsResponse(BaseModel):
+    assessment_code: str = "olbi_s"
+    instructions: str = "For each statement, choose how much you agree or disagree based on your study experiences."
+    scale: dict[int, str]
+    items: List[str]
+
+
+class OlbiSSubmitRequest(BaseModel):
+    responses: List[int] = Field(..., min_length=16, max_length=16)
+
+
+class OlbiSResultResponse(BaseModel):
+    id: UUID
+    severity_band: str
+    qualitative_feedback: str
+    escalated: bool
+    exhaustion_mean: float
+    disengagement_mean: float
+    created_at: datetime
+    disclaimer: str = "This is a descriptive study reflection, not a diagnosis. OLBI-S has no universal clinical cutoff."
+
+
+class OlbiSHistoryItem(BaseModel):
+    id: UUID
+    severity_band: str
+    qualitative_feedback: str
+    escalated: bool
+    exhaustion_mean: float
+    disengagement_mean: float
+    created_at: datetime
+

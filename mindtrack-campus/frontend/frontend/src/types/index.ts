@@ -48,6 +48,24 @@ export interface WellnessCheckInResponse {
   disclaimer: string;
 }
 
+export type BaselineAssessmentCode = 'phq9' | 'gad7' | 'olbi_s';
+
+export interface DailyPulseResponse {
+  id: string;
+  pulse_date: string;
+  phq2_score: number;
+  gad2_score: number;
+  olbi_exhaustion_score: number;
+  olbi_disengagement_score: number;
+  created_at: string;
+  disclaimer: string;
+}
+
+export interface DailyPulseTodayResponse {
+  completed: boolean;
+  checkin: DailyPulseResponse | null;
+}
+
 // wellness.py -> WellnessPriorityResponse
 export interface WellnessPriorityResponse {
   priority: string;
@@ -117,7 +135,11 @@ export interface Gad7SubmitRequest {
   responses: number[];
 }
 
-// Shared by PHQ-9 and GAD-7 result/history responses.
+export interface OlbiSSubmitRequest {
+  responses: number[];
+}
+
+// Shared by PHQ-9, GAD-7, and OLBI-S result/history responses.
 export interface AssessmentResult {
   id: string;
   severity_band: string;
@@ -125,6 +147,8 @@ export interface AssessmentResult {
   escalated: boolean;
   created_at: string;
   disclaimer: string;
+  exhaustion_mean?: number;
+  disengagement_mean?: number;
 }
 
 export interface AssessmentHistoryItem {
@@ -354,6 +378,10 @@ export interface WellnessScreening {
   phq9_distribution: SeverityDistribution;
   gad7_distribution: SeverityDistribution;
   cohort_hidden: boolean;
+  olbi_s_sample_size: number;
+  olbi_s_exhaustion_mean: number | null;
+  olbi_s_disengagement_mean: number | null;
+  olbi_s_cohort_hidden: boolean;
 }
 
 export interface GroupMetric {

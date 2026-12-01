@@ -27,6 +27,7 @@ from sqlalchemy import Date, Float, cast, distinct, func, select
 from sqlalchemy.orm import Session
 
 from app.models.assessment import AssessmentResult
+from app.models.daily_pulse import DailyPulseCheckIn
 from app.models.journal import Journal
 from app.models.profile import Profile
 from app.models.wellness_checkin import WellnessCheckIn
@@ -214,7 +215,8 @@ def get_wellness_overview(
         assessed_students_q = assessed_students_q.where(AssessmentResult.created_at <= date_end)
     assessed_students = db.scalar(assessed_students_q) or 0
 
-    # Check-in count
+    # Count both mood logs and Daily Wellness Pulse submissions, without
+    # exposing pulse answers to administrators.
     checkin_q = (
         select(func.count())
         .select_from(WellnessCheckIn)
@@ -224,16 +226,22 @@ def get_wellness_overview(
         checkin_q = checkin_q.where(WellnessCheckIn.created_at >= date_start)
     if date_end:
         checkin_q = checkin_q.where(WellnessCheckIn.created_at <= date_end)
-    checkin_count = db.scalar(checkin_q) or 0
-
-    checkin_students_q = (
-        select(func.count(distinct(WellnessCheckIn.user_id)))
-        .where(WellnessCheckIn.user_id.in_(student_ids))
-    )
+    pulse_count_q = select(func.count()).select_from(DailyPulseCheckIn).where(DailyPulseCheckIn.user_id.in_(student_ids))
     if date_start:
-        checkin_students_q = checkin_students_q.where(WellnessCheckIn.created_at >= date_start)
+        pulse_count_q = pulse_count_q.where(DailyPulseCheckIn.created_at >= date_start)
     if date_end:
-        checkin_students_q = checkin_students_q.where(WellnessCheckIn.created_at <= date_end)
+        pulse_count_q = pulse_count_q.where(DailyPulseCheckIn.created_at <= date_end)
+    checkin_count = (db.scalar(checkin_q) or 0) + (db.scalar(pulse_count_q) or 0)
+
+    mood_users_q = select(WellnessCheckIn.user_id).where(WellnessCheckIn.user_id.in_(student_ids))
+    pulse_users_q = select(DailyPulseCheckIn.user_id).where(DailyPulseCheckIn.user_id.in_(student_ids))
+    if date_start:
+        mood_users_q = mood_users_q.where(WellnessCheckIn.created_at >= date_start)
+        pulse_users_q = pulse_users_q.where(DailyPulseCheckIn.created_at >= date_start)
+    if date_end:
+        mood_users_q = mood_users_q.where(WellnessCheckIn.created_at <= date_end)
+        pulse_users_q = pulse_users_q.where(DailyPulseCheckIn.created_at <= date_end)
+    checkin_students_q = select(func.count()).select_from(mood_users_q.union(pulse_users_q).subquery())
     checkin_students = db.scalar(checkin_students_q) or 0
 
     # Journal count (entry count, not content)
@@ -328,6 +336,10 @@ def get_wellness_screening(
             "average_gad7": None,
             "phq9_distribution": empty_dist,
             "gad7_distribution": {"minimal": 0, "mild": 0, "moderate": 0, "severe": 0},
+            "olbi_s_sample_size": 0,
+            "olbi_s_exhaustion_mean": None,
+            "olbi_s_disengagement_mean": None,
+            "olbi_s_cohort_hidden": False,
             "cohort_hidden": len(student_ids) > 0,  # True only when >0 but <threshold
         }
 
@@ -366,6 +378,31 @@ def get_wellness_screening(
     phq9_row = _score_query("phq9")
     gad7_row = _score_query("gad7")
 
+    olbi_latest = select(
+        AssessmentResult.user_id.label("user_id"),
+        AssessmentResult.exhaustion_mean.label("exhaustion"),
+        AssessmentResult.disengagement_mean.label("disengagement"),
+        func.row_number().over(
+            partition_by=AssessmentResult.user_id,
+            order_by=AssessmentResult.created_at.desc(),
+        ).label("student_result_rank"),
+    ).where(
+        AssessmentResult.user_id.in_(student_ids),
+        AssessmentResult.assessment_code == "olbi_s",
+    )
+    if date_start:
+        olbi_latest = olbi_latest.where(AssessmentResult.created_at >= date_start)
+    if date_end:
+        olbi_latest = olbi_latest.where(AssessmentResult.created_at <= date_end)
+    olbi_latest_subq = olbi_latest.subquery()
+    olbi_q = select(
+        func.avg(olbi_latest_subq.c.exhaustion).label("exhaustion"),
+        func.avg(olbi_latest_subq.c.disengagement).label("disengagement"),
+        func.count().label("respondents"),
+    ).where(olbi_latest_subq.c.student_result_rank == 1)
+    olbi_row = db.execute(olbi_q).one()
+    olbi_hidden = 0 < (olbi_row.respondents or 0) < MIN_COHORT_SIZE
+
     phq9_dist_raw = _dist_query("phq9")
     gad7_dist_raw = _dist_query("gad7")
 
@@ -382,6 +419,10 @@ def get_wellness_screening(
         "average_gad7": round(float(gad7_row.avg_score), 2) if gad7_row.avg_score is not None else None,
         "phq9_distribution": phq9_dist,
         "gad7_distribution": gad7_dist,
+        "olbi_s_sample_size": olbi_row.respondents or 0,
+        "olbi_s_exhaustion_mean": None if olbi_hidden else (round(float(olbi_row.exhaustion), 2) if olbi_row.exhaustion is not None else None),
+        "olbi_s_disengagement_mean": None if olbi_hidden else (round(float(olbi_row.disengagement), 2) if olbi_row.disengagement is not None else None),
+        "olbi_s_cohort_hidden": olbi_hidden,
         "cohort_hidden": False,
     }
 

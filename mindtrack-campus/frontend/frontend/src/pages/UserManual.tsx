@@ -11,10 +11,11 @@ const topics = [
     'If email verification is required, check your inbox and spam folder for the confirmation link before signing in.',
     'Sign in with your email and password. Use Forgot? on the sign-in page to request a password reset if needed.',
   ] },
-  { id: 'first-visit', title: 'Your first visit & daily check-in', intro: 'Take a moment to get comfortable before exploring.', steps: [
+  { id: 'first-visit', title: 'Your first visit & Daily Wellness Pulse', intro: 'Start with your full baseline, then check in briefly on later days.', steps: [
     'On your first student visit, read the welcome and consent screens and complete the consent steps to continue.',
-    'Choose the mood that best describes how you feel. Wait for your check-in to save before continuing.',
-    'Returning students start with a mood check-in. Follow the on-screen choices to continue to the dashboard or a screening.',
+    'Complete the PHQ-9, GAD-7, and OLBI-S baseline assessments. Your baseline results are saved separately for later reference.',
+    'On later days, sign in to complete one Daily Wellness Pulse. It asks six brief questions about today; you can skip it or finish it once per campus day.',
+    'If you already completed today’s pulse, you will go to the dashboard. The daily answers are kept separate from your full baseline scores.',
   ] },
   { id: 'dashboard', title: 'Find your way around', intro: 'Your dashboard brings your wellness activity together.', steps: [
     'Use the navigation menu to open your journal, screenings, Freedom Wall, resources, and support. On a small screen, open the menu to see these pages.',
@@ -27,7 +28,7 @@ const topics = [
     'Wait for the save result. Journal Reflection Insights are off by default. If you enable them in Privacy Settings, you may see an automated reflection insight after saving; it is not a diagnosis.',
     'Find saved reflections in your past entries. If saving fails, keep a copy of your text and retry once your connection is stable.',
   ] },
-  { id: 'screenings', title: 'Complete a wellness screening', intro: 'PHQ-9 and GAD-7 support reflection on your wellbeing.', steps: [
+  { id: 'screenings', title: 'Complete a baseline assessment', intro: 'PHQ-9 and GAD-7 support reflection on wellbeing; OLBI-S is a descriptive reflection on study exhaustion and disengagement.', steps: [
     'Choose the screening you want to complete from the available dashboard options.',
     'Read the instructions and answer each question based on the timeframe shown. Review your answers before submitting.',
     'Read the result and suggested next steps. A screening result is not a clinical diagnosis; speak with a qualified professional for an assessment.',

@@ -2,8 +2,10 @@ import { api } from '../config/axios';
 import type {
   AssessmentQuestions,
   AssessmentResult,
+  BaselineAssessmentCode,
   ConsentStatus,
   Gad7SubmitRequest,
+  OlbiSSubmitRequest,
   JournalAnalysis,
   JournalCreateRequest,
   JournalEntry,
@@ -17,6 +19,8 @@ import type {
   Phq9SubmitRequest,
   WellnessCheckInCreateRequest,
   WellnessCheckInResponse,
+  DailyPulseResponse,
+  DailyPulseTodayResponse,
   WellnessPriorityResponse,
   MeResponse,
   Notification,
@@ -74,8 +78,37 @@ export const markNotificationRead = async (notificationId: string) => {
   return data;
 };
 
-export const getAssessmentQuestions = async (assessment: 'phq9' | 'gad7') => {
-  const { data } = await api.get<AssessmentQuestions>(`/api/v1/assessments/${assessment}`);
+export const getAssessmentQuestions = async (assessment: 'phq9' | 'gad7' | 'olbi_s') => {
+  const endpoint = assessment === 'olbi_s' ? 'olbi-s' : assessment;
+  const { data } = await api.get<AssessmentQuestions>(`/api/v1/assessments/${endpoint}`);
+  return data;
+};
+
+export const getMissingBaselineAssessments = async (): Promise<BaselineAssessmentCode[]> => {
+  const [phq9, gad7, olbi] = await Promise.all([
+    api.get<{ id: string }[]>('/api/v1/assessments/phq9/history'),
+    api.get<{ id: string }[]>('/api/v1/assessments/gad7/history'),
+    api.get<{ id: string }[]>('/api/v1/assessments/olbi-s/history'),
+  ]);
+  const missing: BaselineAssessmentCode[] = [];
+  if (!phq9.data.length) missing.push('phq9');
+  if (!gad7.data.length) missing.push('gad7');
+  if (!olbi.data.length) missing.push('olbi_s');
+  return missing;
+};
+
+export const getDailyPulseToday = async () => {
+  const { data } = await api.get<DailyPulseTodayResponse>('/api/v1/wellness/daily-pulse/today');
+  return data;
+};
+
+export const listDailyPulses = async () => {
+  const { data } = await api.get<DailyPulseResponse[]>('/api/v1/wellness/daily-pulse/history');
+  return data;
+};
+
+export const submitDailyPulse = async (responses: number[]) => {
+  const { data } = await api.post<DailyPulseResponse>('/api/v1/wellness/daily-pulse', { responses });
   return data;
 };
 
@@ -86,6 +119,11 @@ export const submitPhq9 = async (payload: Phq9SubmitRequest) => {
 
 export const submitGad7 = async (payload: Gad7SubmitRequest) => {
   const { data } = await api.post<AssessmentResult>('/api/v1/assessments/gad7', payload);
+  return data;
+};
+
+export const submitOlbiS = async (payload: OlbiSSubmitRequest) => {
+  const { data } = await api.post<AssessmentResult>('/api/v1/assessments/olbi-s', payload);
   return data;
 };
 

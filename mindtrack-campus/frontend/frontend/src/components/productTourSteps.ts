@@ -32,9 +32,9 @@ export const PRODUCT_TOURS = {
     },
     {
       target: 'mood-checkin',
-      eyebrow: 'DAILY CHECK-IN',
-      title: 'How are you feeling?',
-      description: 'Choose the mood that fits today. Your check-ins help you notice patterns over time, and you can take it one day at a time.',
+      eyebrow: 'DAILY WELLNESS PULSE',
+      title: 'A brief reflection for today',
+      description: 'Answer six short questions about today. Your pulse is saved separately from your full baseline assessments and can be completed once per day.',
     },
     {
       target: 'journal-streak',

@@ -1,45 +1,73 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
-import { MOOD_OPTIONS } from '../constants/mood';
-import { listJournalEntries, listWellnessCheckIns, signConsent, submitWellnessCheckIn } from '../services/studentApi';
-import { studentCache } from '../services/studentCache';
-import { getActivityStreak, queueStreakCelebration } from '../utils/activityStreak';
+import { getDailyPulseToday, getMissingBaselineAssessments, signConsent, submitWellnessCheckIn } from '../services/studentApi';
 import { useAuth } from '../contexts/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
-import type { JournalEntry, MoodScore, WellnessCheckInResponse } from '../types';
+import { MOOD_OPTIONS } from '../constants/mood';
+import type { MoodScore } from '../types';
 
 export const Onboarding = () => {
   const navigate = useNavigate();
   const { hasActiveConsent } = useAuth();
 
-  // If user already has consent, start at Step 4 (Mood Check-in).
-  // New students without consent start at Step 1 (Welcome & Consent).
-  const [step, setStep] = useState<number>(() => (hasActiveConsent === true ? 4 : 1));
+  // Existing students are routed into baseline completion or today's pulse.
+  // Steps 4–5 are a short assessment introduction shown after new users consent.
+  // Returning users with consent already recorded go straight to their next step.
+  const [step, setStep] = useState<number>(() => (hasActiveConsent === true ? 6 : 1));
   const [isFading, setIsFading] = useState(false);
   const [isSavingConsent, setIsSavingConsent] = useState(false);
   const [hasConsented, setHasConsented] = useState(false);
+  const [selectedMood, setSelectedMood] = useState<MoodScore | null>(null);
   const [isSavingMood, setIsSavingMood] = useState(false);
-  const [selectedMoodScore, setSelectedMoodScore] = useState<MoodScore | null>(null);
+  const [consentReady, setConsentReady] = useState(hasActiveConsent === true);
+  const [isRoutingFlow, setIsRoutingFlow] = useState(false);
+  const [flowRetry, setFlowRetry] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const checkedConsentRef = useRef(false);
 
-  // If hasActiveConsent was still resolving on initial render, transition to step 4 once confirmed
   useEffect(() => {
-    if (!checkedConsentRef.current && hasActiveConsent === true) {
-      checkedConsentRef.current = true;
-      setStep(4);
+    if (hasActiveConsent === true) {
+      setConsentReady(true);
+      setStep(6);
     }
   }, [hasActiveConsent]);
+
+  useEffect(() => {
+    if (!consentReady || step < 6) return;
+    let active = true;
+    setIsRoutingFlow(true);
+    setError(null);
+    void (async () => {
+      try {
+        const missing = await getMissingBaselineAssessments();
+        if (!active) return;
+        if (missing.length) {
+          const [first, ...remaining] = missing;
+          const type = first === 'olbi_s' ? 'OLBI-S' : first === 'gad7' ? 'GAD-7' : 'PHQ-9';
+          navigate('/assessments', { replace: true, state: { type, baseline: true, remaining } });
+          return;
+        }
+        const pulse = await getDailyPulseToday();
+        if (!active) return;
+        navigate(pulse.completed ? '/dashboard' : '/check-in', { replace: true });
+      } catch {
+        if (active) {
+          setError('We could not check your setup. Please try again.');
+          setIsRoutingFlow(false);
+        }
+      }
+    })();
+    return () => { active = false; };
+  }, [consentReady, step, flowRetry, navigate]);
 
   // Smooth transition handler
   const handleNext = async () => {
     setError(null);
     if (step === 3) {
-      checkedConsentRef.current = true;
       setIsSavingConsent(true);
       try {
         await signConsent();
+        setConsentReady(true);
       } catch {
         setError('We could not save your setup and consent. Please try again.');
         setIsSavingConsent(false);
@@ -47,6 +75,11 @@ export const Onboarding = () => {
       } finally {
         setIsSavingConsent(false);
       }
+      setIsFading(true);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      setStep(4);
+      setIsFading(false);
+      return;
     }
     setIsFading(true);
     await new Promise((resolve) => setTimeout(resolve, 250));
@@ -54,40 +87,20 @@ export const Onboarding = () => {
     setIsFading(false);
   };
 
-  const handleFinish = (route: string) => {
-    navigate(route);
-  };
-
-  const handleMoodSelect = async (score: MoodScore) => {
+  const handleMoodContinue = async () => {
+    if (selectedMood === null || isSavingMood) return;
     setError(null);
-    setSelectedMoodScore(score);
     setIsSavingMood(true);
     try {
-      let journalEntries: JournalEntry[] = studentCache.dashboard?.journalEntries ?? [];
-      let checkIns: WellnessCheckInResponse[] = studentCache.dashboard?.checkIns ?? [];
-      if (!studentCache.dashboard) {
-        try {
-          [journalEntries, checkIns] = await Promise.all([listJournalEntries(), listWellnessCheckIns()]);
-        } catch {
-          // Do not block onboarding if streak history cannot be loaded.
-        }
-      }
-
-      const previousStreak = getActivityStreak(journalEntries, checkIns);
-      const result = await submitWellnessCheckIn({ mood_score: score });
-      const nextCheckIns = [...checkIns, result];
-      const nextStreak = getActivityStreak(journalEntries, nextCheckIns);
-      if (studentCache.dashboard) studentCache.dashboard.checkIns = nextCheckIns;
-      if (nextStreak > previousStreak) queueStreakCelebration();
+      await submitWellnessCheckIn({ mood_score: selectedMood });
       setIsFading(true);
       await new Promise((resolve) => setTimeout(resolve, 250));
-      setStep(5);
+      setStep(6);
       setIsFading(false);
     } catch {
       setError('Your check-in could not be saved. Please try again.');
     } finally {
       setIsSavingMood(false);
-      setSelectedMoodScore(null);
     }
   };
 
@@ -102,7 +115,7 @@ export const Onboarding = () => {
     {
       icon: '📋',
       title: 'How it works',
-      text: 'You can take short wellness screenings (PHQ-9, GAD-7), write in your journal, celebrate your small wins, and connect with campus counseling — all in one place.',
+      text: 'You can take wellness screenings (PHQ-9 and GAD-7) and a study reflection (OLBI-S), write in your journal, celebrate your small wins, and connect with campus counseling — all in one place.',
       button: 'Next',
     },
     {
@@ -175,110 +188,51 @@ export const Onboarding = () => {
           </div>
         )}
 
-        {/* Step 4: Mood Check-in (Appears Every Login) */}
         {step === 4 && (
-          <div className="flex flex-col items-center w-full">
-            <div className="w-full p-6 md:p-8 rounded-3xl shadow-xl shadow-brand-950/5 dark:shadow-2xl dark:shadow-black/50 border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl transition-colors">
-              <div className="flex flex-col items-center text-center mb-6">
-                <span className="text-4xl mb-2">💙</span>
-                <h1 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-                  How are you feeling today?
-                </h1>
-                <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
-                  Take a moment to check in with yourself before we begin.
-                </p>
-              </div>
-
-              <div className="w-full flex flex-col gap-3">
-                {MOOD_OPTIONS.map((option) => {
-                  const isThisSelected = selectedMoodScore === option.score;
-                  return (
-                    <button
-                      key={option.score}
-                      onClick={() => handleMoodSelect(option.score)}
-                      disabled={isSavingMood}
-                      className={`w-full border p-4 rounded-2xl text-left text-sm font-bold transition-all shadow-xs flex items-center justify-between cursor-pointer ${
-                        isThisSelected
-                          ? 'border-brand-600 bg-brand-50/90 dark:bg-brand-950/50 text-brand-900 dark:text-brand-200 ring-2 ring-brand-500/20'
-                          : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-brand-400 dark:hover:border-brand-500 hover:bg-brand-50/50 dark:hover:bg-slate-800 disabled:opacity-50'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl">{option.emoji}</span>
-                        <span className="font-semibold">{option.label}</span>
-                      </div>
-                      {isThisSelected && isSavingMood && (
-                        <span className="text-xs text-brand-600 dark:text-brand-400 font-semibold animate-pulse">Saving...</span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {error && <p className="mt-4 text-center text-sm font-bold text-rose-600 dark:text-rose-400">{error}</p>}
-
-              <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-center">
-                <button
-                  type="button"
-                  onClick={() => handleFinish('/dashboard')}
-                  className="text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
-                >
-                  Skip to Dashboard &rarr;
-                </button>
-              </div>
-            </div>
+          <div className="p-8 md:p-10 rounded-3xl shadow-xl shadow-brand-950/5 dark:shadow-2xl dark:shadow-black/50 border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl flex flex-col items-center text-center relative overflow-hidden transition-colors">
+            <div className="text-5xl mb-5" aria-hidden="true">📝</div>
+            <p className="text-xs font-black uppercase tracking-[0.2em] text-brand-700 dark:text-brand-300 mb-2">Before you begin</p>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-4">A little about your assessments</h1>
+            <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-4">Your first visit includes three baseline assessments: PHQ-9 about mood, GAD-7 about anxiety, and OLBI-S about study exhaustion and disengagement.</p>
+            <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8">They help you reflect on how you have been feeling and studying over time. They are not diagnoses. On later days, you can answer a brief Daily Wellness Pulse about today.</p>
+            <Button onClick={handleNext} variant="primary" className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-12 py-3.5 shadow-lg shadow-brand-600/25 border-none text-sm font-semibold">Let’s begin our journey</Button>
           </div>
         )}
 
-        {/* Step 5: What would you like to check today? (Screening Prompt) */}
         {step === 5 && (
-          <div className="flex flex-col items-center w-full">
-            <div className="w-full p-6 md:p-8 rounded-3xl shadow-xl shadow-brand-950/5 dark:shadow-2xl dark:shadow-black/50 border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl transition-colors">
-              <h2 className="text-xl font-black text-slate-900 dark:text-white mb-2">
-                What would you like to check today?
-              </h2>
-              <p className="text-slate-500 dark:text-slate-400 text-xs mb-6 leading-relaxed">
-                These standardized screening tools help you reflect on your current experiences. They are confidential and not used to diagnose you.
-              </p>
-
-              <div className="flex flex-col gap-3 mb-8">
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 text-center dark:border-slate-700 dark:bg-slate-800/80">
-                  <span className="mb-1.5 block text-3xl">🌙</span>
-                  <span className="block text-sm font-bold text-slate-900 dark:text-white">PHQ-9</span>
-                  <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">The Patient Health Questionnaire-9 is a nine-question screening about depression symptoms over the past two weeks. It can support reflection, but it does not diagnose depression.</span>
-                  <div className="mt-4 flex flex-wrap justify-center gap-4">
-                    <button type="button" onClick={() => navigate('/assessments', { state: { type: 'PHQ-9' } })} className="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">Start PHQ-9</button>
-                    <button type="button" onClick={() => navigate('/resources')} className="text-xs font-bold text-slate-600 hover:underline dark:text-slate-300">Learn about PHQ-9</button>
-                  </div>
-                </div>
-                <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-5 text-center dark:border-slate-700 dark:bg-slate-800/80">
-                  <span className="mb-1.5 block text-3xl">🌀</span>
-                  <span className="block text-sm font-bold text-slate-900 dark:text-white">GAD-7</span>
-                  <span className="mt-1 block text-xs leading-5 text-slate-600 dark:text-slate-300">The Generalized Anxiety Disorder-7 is a seven-question screening about anxiety symptoms over the past two weeks. It can support reflection, but it does not diagnose an anxiety disorder.</span>
-                  <div className="mt-4 flex flex-wrap justify-center gap-4">
-                    <button type="button" onClick={() => navigate('/assessments', { state: { type: 'GAD-7' } })} className="text-xs font-bold text-brand-700 hover:underline dark:text-brand-300">Start GAD-7</button>
-                    <button type="button" onClick={() => navigate('/resources')} className="text-xs font-bold text-slate-600 hover:underline dark:text-slate-300">Learn about GAD-7</button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex gap-3">
-                <Button
-                  onClick={() => handleFinish('/dashboard')}
-                  variant="secondary"
-                  className="flex-1 bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs py-3.5 font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-                >
-                  Go to Dashboard
-                </Button>
-                <Button
-                  onClick={() => handleFinish('/assessments')}
-                  variant="primary"
-                  className="flex-1 bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white border-none rounded-xl text-xs py-3.5 font-semibold shadow-lg shadow-brand-600/25 transition-all"
-                >
-                  Continue
-                </Button>
-              </div>
+          <div className="p-8 md:p-10 rounded-3xl shadow-xl shadow-brand-950/5 dark:shadow-2xl dark:shadow-black/50 border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl flex flex-col items-center text-center relative overflow-hidden transition-colors">
+            <div className="text-5xl mb-5" aria-hidden="true">💙</div>
+            <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-4">How are you today?</h1>
+            <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-6">Choose the face that best matches how you feel right now. You can take your time with the questions that follow; there are no right or wrong answers.</p>
+            <div className="grid w-full grid-cols-5 gap-2 mb-6" role="group" aria-label="Choose how you feel today">
+              {MOOD_OPTIONS.map((option) => {
+                const selected = selectedMood === option.score;
+                return (
+                  <button
+                    key={option.score}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setSelectedMood(option.score)}
+                    className={`flex min-h-20 flex-col items-center justify-center gap-1 rounded-2xl border p-2 transition ${selected ? 'border-brand-600 bg-brand-50 ring-2 ring-brand-500/30 dark:bg-brand-950/60 dark:border-brand-400' : 'border-slate-200 bg-slate-50 hover:border-brand-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-brand-500'}`}
+                  >
+                    <span className="text-3xl" aria-hidden="true">{option.emoji}</span>
+                    <span className="text-[10px] font-semibold text-slate-700 dark:text-slate-200">{option.label}</span>
+                  </button>
+                );
+              })}
             </div>
+            <Button onClick={handleMoodContinue} variant="primary" disabled={selectedMood === null || isSavingMood} isLoading={isSavingMood} className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-12 py-3.5 shadow-lg shadow-brand-600/25 border-none text-sm font-semibold">{isSavingMood ? 'Saving check-in…' : 'Start baseline assessments'}</Button>
+            {error && <p role="alert" className="mt-4 text-sm font-bold text-rose-600 dark:text-rose-400">{error}</p>}
+          </div>
+        )}
+
+        {step >= 6 && (
+          <div className="w-full p-8 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 text-center">
+            <span className="text-4xl">💙</span>
+            <h1 className="mt-3 text-xl font-black text-slate-900 dark:text-white">Getting your next step ready</h1>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">New students complete their full baseline first. Returning students can complete one Daily Wellness Pulse per day.</p>
+            {isRoutingFlow && <p role="status" className="mt-5 text-sm font-semibold text-brand-700 dark:text-brand-300">Checking your assessments…</p>}
+            {error && <div className="mt-5"><p className="text-sm font-bold text-rose-600 dark:text-rose-400">{error}</p><Button className="mt-3" onClick={() => setFlowRetry(value => value + 1)}>Try again</Button></div>}
           </div>
         )}
 

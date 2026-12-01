@@ -1,6 +1,7 @@
 import type {
   JournalEntry,
   MeResponse,
+  DailyPulseResponse,
   WellnessCheckInResponse,
   WellnessPriorityResponse,
 } from '../types';
@@ -9,6 +10,7 @@ export interface StudentDashboardCache {
   user: MeResponse;
   journalEntries: JournalEntry[];
   checkIns: WellnessCheckInResponse[];
+  dailyPulses: DailyPulseResponse[];
   wellnessPriority: WellnessPriorityResponse;
   lastRefreshed: Date;
 }

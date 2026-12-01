@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.models.assessment import AssessmentResponse, AssessmentResult
 from app.services.gad7_service import Gad7ScoringResult
+from app.services.olbi_s_service import OlbiSScoringResult
 from app.services.phq9_service import Phq9ScoringResult
 
-ScoringResult = Union[Phq9ScoringResult, Gad7ScoringResult]
+ScoringResult = Union[Phq9ScoringResult, Gad7ScoringResult, OlbiSScoringResult]
 
 
 def create_assessment_submission(
@@ -20,7 +21,7 @@ def create_assessment_submission(
     scoring: ScoringResult,
 ) -> AssessmentResult:
     """Generic across instruments — assessment_code distinguishes
-    phq9/gad7 rows. GAD-7's scoring result has no explicit self-harm
+    phq9/gad7/olbi_s rows. GAD-7's scoring result has no explicit self-harm
     flag, so `escalated` here is whatever the instrument-specific
     scoring service already decided (see gad7_service/phq9_service)."""
     response_row = AssessmentResponse(
@@ -34,8 +35,10 @@ def create_assessment_submission(
         user_id=user_id,
         assessment_code=assessment_code,
         total_score=scoring.total_score,
-        severity_band=scoring.severity.value,
+        severity_band=getattr(scoring.severity, "value", scoring.severity),
         escalated=scoring.escalated,
+        exhaustion_mean=getattr(scoring, "exhaustion_mean", None),
+        disengagement_mean=getattr(scoring, "disengagement_mean", None),
     )
     db.add(result_row)
     db.commit()

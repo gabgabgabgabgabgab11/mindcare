@@ -4,7 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import { useAuth } from '../contexts/useAuth';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
-import { getCurrentUser, listJournalEntries, listWellnessCheckIns, updateProfile } from '../services/studentApi';
+import { getCurrentUser, listDailyPulses, listJournalEntries, listWellnessCheckIns, updateProfile } from '../services/studentApi';
 import { studentCache } from '../services/studentCache';
 import { PET_LIST, type PetId } from '../constants/pets';
 import { YEAR_LEVEL_OPTIONS, yearLevelLabel } from '../constants/academicYears';
@@ -33,15 +33,15 @@ export const Profile = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([getCurrentUser(), listJournalEntries(), listWellnessCheckIns()])
-      .then(([user, journals, checkins]) => {
+    Promise.all([getCurrentUser(), listJournalEntries(), listWellnessCheckIns(), listDailyPulses()])
+      .then(([user, journals, checkins, pulses]) => {
         setProfile(user);
         setDisplayNameInput(user.display_name ?? '');
         setSelectedProgram(user.program);
         setSelectedPet(user.companion_pet);
         setNicknameInput(user.companion_nickname ?? '');
         setJournalCount(journals.length);
-        setCheckinCount(checkins.length);
+        setCheckinCount(checkins.length + pulses.length);
       })
       .catch(() => setError('Profile data could not be loaded.'));
   }, []);

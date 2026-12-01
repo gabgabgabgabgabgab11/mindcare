@@ -74,7 +74,7 @@ const LEGAL_DOCUMENTS = {
     sections: [
       {
         title: 'Information and wellness activity',
-        text: 'MindCare may process account information, wellness check-ins, PHQ-9 and GAD-7 screening responses, selected activity information, and content you choose to share through its features. Information is used to provide wellness monitoring, progress tools, resources, and authorized support workflows.',
+        text: 'MindCare may process account information, wellness check-ins, PHQ-9, GAD-7, and OLBI-S responses, selected activity information, and content you choose to share through its features. Information is used to provide wellness monitoring, progress tools, resources, and authorized support workflows.',
       },
       {
         title: 'Private journals',
@@ -82,7 +82,7 @@ const LEGAL_DOCUMENTS = {
       },
       {
         title: 'Screenings are not diagnoses',
-        text: 'PHQ-9 and GAD-7 are non-diagnostic wellness screenings. Their scores and any system-generated indicators do not replace an assessment, diagnosis, or advice from a qualified professional.',
+        text: 'PHQ-9 and GAD-7 are non-diagnostic wellness screenings. OLBI-S provides a descriptive study reflection without a clinical cutoff. Their scores and any system-generated indicators do not replace an assessment, diagnosis, or advice from a qualified professional.',
       },
       {
         title: 'Campus confidentiality and access',
@@ -107,8 +107,8 @@ const LEGAL_DOCUMENTS = {
         text: 'MindCare provides tools for wellness reflection, progress monitoring, and access to supportive resources. It is a non-diagnostic wellness tool and does not replace counseling, therapy, medical advice, or treatment.',
       },
       {
-        title: 'PHQ-9 and GAD-7 screenings',
-        text: 'PHQ-9 and GAD-7 are used for non-diagnostic wellness screening. Results are informational and are not a clinical diagnosis. Seek a qualified professional for evaluation or care.',
+        title: 'Wellness and study reflections',
+        text: 'PHQ-9 and GAD-7 are non-diagnostic wellness screenings. OLBI-S is a descriptive reflection on study exhaustion and disengagement, with no universal clinical cutoff. Results are informational and are not a diagnosis. Seek a qualified professional for evaluation or care.',
       },
       {
         title: 'Private information',
@@ -285,6 +285,22 @@ export const PrivacySettings = () => {
             })}
           </Card>
         )}
+
+        <Card className="rounded-3xl border-emerald-100 bg-emerald-50/55 p-5 shadow-sm dark:border-emerald-900/70 dark:bg-emerald-950/25 sm:p-6">
+          <div className="flex items-start gap-4">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300">
+              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Community Safety Filter</h2>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800 dark:bg-emerald-900/70 dark:text-emerald-200">Always active</span>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300 sm:text-sm">Freedom Wall submissions are screened for harmful or offensive language. Posts that need review are held for an administrator, while content that indicates self-harm is not published.</p>
+              <p className="mt-3 rounded-xl bg-white/80 px-3 py-2 text-xs leading-5 text-slate-600 dark:bg-slate-900/75 dark:text-slate-300">This protection cannot be turned off. Your anonymous-posting preference still applies where available.</p>
+            </div>
+          </div>
+        </Card>
 
         <Card className="rounded-3xl border-slate-100 p-6 shadow-sm dark:border-slate-800 sm:p-7">
           <div>

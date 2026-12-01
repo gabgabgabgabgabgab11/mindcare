@@ -9,6 +9,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Integer,
+    Float,
     String,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
@@ -24,7 +25,7 @@ class AssessmentResponse(Base):
 
     __tablename__ = "assessment_responses"
     __table_args__ = (
-        CheckConstraint("assessment_code IN ('phq9', 'gad7')", name="ck_assessment_code"),
+        CheckConstraint("assessment_code IN ('phq9', 'gad7', 'olbi_s')", name="ck_assessment_code"),
     )
 
     id = Column(PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -48,4 +49,6 @@ class AssessmentResult(Base):
     total_score = Column(Integer, nullable=False)
     severity_band = Column(String, nullable=False)
     escalated = Column(Boolean, nullable=False, default=False)
+    exhaustion_mean = Column(Float, nullable=True)
+    disengagement_mean = Column(Float, nullable=True)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), nullable=False)

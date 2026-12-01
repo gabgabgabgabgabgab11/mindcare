@@ -17,6 +17,8 @@ from app.middleware.error_handlers import (
 from app.middleware.rate_limit import limiter
 from app.api.routes.assessments import router as assessments_router
 from app.api.routes.gad7 import router as gad7_router
+from app.api.routes.daily_pulse import router as daily_pulse_router
+from app.api.routes.olbi_s import router as olbi_s_router
 from app.api.routes.journals import router as journals_router
 from app.api.routes.journal_folders import router as journal_folders_router
 from app.api.routes.wellness import router as wellness_router
@@ -72,6 +74,8 @@ app.include_router(health_router)
 app.include_router(auth_router)
 app.include_router(assessments_router)
 app.include_router(gad7_router)
+app.include_router(daily_pulse_router)
+app.include_router(olbi_s_router)
 app.include_router(journals_router)
 app.include_router(journal_folders_router)
 app.include_router(wellness_router)
