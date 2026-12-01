@@ -11,13 +11,13 @@ export const Onboarding = () => {
   const navigate = useNavigate();
   const { hasActiveConsent } = useAuth();
 
-  // Existing students are routed into baseline completion or today's pulse.
-  // Steps 4–5 are a short assessment introduction shown after new users consent.
-  // Returning users with consent already recorded go straight to their next step.
+  // Steps 4–5 introduce the baseline flow and daily mood check-in. Returning
+  // students only see them when one or more baseline assessments remain due.
   const [step, setStep] = useState<number>(() => (hasActiveConsent === true ? 6 : 1));
   const [isFading, setIsFading] = useState(false);
   const [isSavingConsent, setIsSavingConsent] = useState(false);
   const [hasConsented, setHasConsented] = useState(false);
+  const [completeBaselineAfterIntro, setCompleteBaselineAfterIntro] = useState(false);
   const [selectedMood, setSelectedMood] = useState<MoodScore | null>(null);
   const [isSavingMood, setIsSavingMood] = useState(false);
   const [consentReady, setConsentReady] = useState(hasActiveConsent === true);
@@ -39,13 +39,15 @@ export const Onboarding = () => {
     setError(null);
     void (async () => {
       try {
-        const missing = await getMissingBaselineAssessments();
-        if (!active) return;
-        if (missing.length) {
-          const [first, ...remaining] = missing;
-          const type = first === 'olbi_s' ? 'OLBI-S' : first === 'gad7' ? 'GAD-7' : 'PHQ-9';
-          navigate('/assessments', { replace: true, state: { type, baseline: true, remaining } });
-          return;
+        if (completeBaselineAfterIntro) {
+          const missing = await getMissingBaselineAssessments();
+          if (!active) return;
+          if (missing.length) {
+            const [first, ...remaining] = missing;
+            const type = first === 'olbi_s' ? 'OLBI-S' : first === 'gad7' ? 'GAD-7' : 'PHQ-9';
+            navigate('/assessments', { replace: true, state: { type, baseline: true, remaining } });
+            return;
+          }
         }
         const pulse = await getDailyPulseToday();
         if (!active) return;
@@ -58,7 +60,7 @@ export const Onboarding = () => {
       }
     })();
     return () => { active = false; };
-  }, [consentReady, step, flowRetry, navigate]);
+  }, [completeBaselineAfterIntro, consentReady, step, flowRetry, navigate]);
 
   // Smooth transition handler
   const handleNext = async () => {
@@ -68,6 +70,7 @@ export const Onboarding = () => {
       try {
         await signConsent();
         setConsentReady(true);
+        setCompleteBaselineAfterIntro(true);
       } catch {
         setError('We could not save your setup and consent. Please try again.');
         setIsSavingConsent(false);
@@ -230,7 +233,7 @@ export const Onboarding = () => {
           <div className="w-full p-8 rounded-3xl shadow-xl border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 text-center">
             <span className="text-4xl">💙</span>
             <h1 className="mt-3 text-xl font-black text-slate-900 dark:text-white">Getting your next step ready</h1>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">New students complete their full baseline first. Returning students can complete one Daily Wellness Pulse per day.</p>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">We’re checking which reflection is due for you today.</p>
             {isRoutingFlow && <p role="status" className="mt-5 text-sm font-semibold text-brand-700 dark:text-brand-300">Checking your assessments…</p>}
             {error && <div className="mt-5"><p className="text-sm font-bold text-rose-600 dark:text-rose-400">{error}</p><Button className="mt-3" onClick={() => setFlowRetry(value => value + 1)}>Try again</Button></div>}
           </div>

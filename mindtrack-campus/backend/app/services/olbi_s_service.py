@@ -35,6 +35,11 @@ OLBI_S_SCALE = {
 # values consistently mean more exhaustion/disengagement experiences.
 _REVERSE_SCORE = {2, 3, 5, 6, 9, 10, 12, 14}
 
+# OLBI-S subscales are interleaved in the questionnaire, not grouped into the
+# first and last eight questions.
+_DISENGAGEMENT_ITEMS = (1, 3, 6, 7, 9, 11, 13, 15)
+_EXHAUSTION_ITEMS = (2, 4, 5, 8, 10, 12, 14, 16)
+
 
 @dataclass(frozen=True)
 class OlbiSScoringResult:
@@ -53,8 +58,8 @@ def score_olbi_s(responses: list[int]) -> OlbiSScoringResult:
     if len(responses) != 16 or any(type(value) is not int or value not in (1, 2, 3, 4) for value in responses):
         raise InvalidOlbiSResponsesError("OLBI-S requires 16 answers, each from 1 to 4.")
     scored = [5 - value if index in _REVERSE_SCORE else value for index, value in enumerate(responses, 1)]
-    disengagement = scored[:8]
-    exhaustion = scored[8:]
+    disengagement = [scored[item - 1] for item in _DISENGAGEMENT_ITEMS]
+    exhaustion = [scored[item - 1] for item in _EXHAUSTION_ITEMS]
     return OlbiSScoringResult(
         total_score=sum(scored),
         exhaustion_mean=round(sum(exhaustion) / 8, 2),

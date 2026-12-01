@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
 import { Card } from '../components/Card';
-import { getCurrentUser, getDailyPulseToday, getMissingBaselineAssessments, listDailyPulses, listJournalEntries, listWellnessCheckIns, submitDailyPulse } from '../services/studentApi';
+import { getCurrentUser, getDailyPulseToday, listDailyPulses, listJournalEntries, listWellnessCheckIns, submitDailyPulse } from '../services/studentApi';
 import { studentCache } from '../services/studentCache';
 import { getActivityStreak, queueStreakCelebration } from '../utils/activityStreak';
 import { getCompanionDisplay, PETS } from '../constants/pets';
@@ -87,13 +87,9 @@ export const DailyCheckIn = () => {
 
   useEffect(() => {
     let active = true;
-    Promise.all([getMissingBaselineAssessments(), getDailyPulseToday()])
-      .then(([missingBaselines, result]) => {
+    getDailyPulseToday()
+      .then((result) => {
         if (!active) return;
-        if (missingBaselines.length) {
-          navigate('/welcome', { replace: true });
-          return;
-        }
         setCompleted(result.completed);
         setPulseResult(result.checkin);
       })

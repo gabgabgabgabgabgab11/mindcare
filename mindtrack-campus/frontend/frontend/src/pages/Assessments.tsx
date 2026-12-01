@@ -183,6 +183,12 @@ export const Assessments = () => {
     navigate('/assessments', { replace: true, state: { type, baseline: true, remaining } });
   };
 
+  const deferBaseline = () => {
+    if (window.confirm('Your answers on this unfinished assessment will not be saved. You can return to the assessments later. Go to your dashboard now?')) {
+      navigate('/dashboard', { replace: true });
+    }
+  };
+
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] w-[calc(100%+2rem)] max-w-none -mx-4 -mt-4 -mb-8 flex-col items-center justify-start bg-slate-50 px-4 pt-4 pb-8 dark:bg-slate-950 sm:mx-auto sm:my-0 sm:min-h-[80vh] sm:w-full sm:max-w-5xl sm:justify-center sm:bg-transparent sm:px-6 sm:py-6">
       
@@ -211,7 +217,8 @@ export const Assessments = () => {
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7"></path></svg>
               Back
             </button>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
+              {isBaselineFlow && <button type="button" onClick={deferBaseline} className="rounded-full border border-brand-200 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-brand-700 dark:text-slate-200 hover:bg-brand-50 dark:hover:bg-slate-800">Try it later</button>}
               <span className="text-xs font-black text-gray-400 dark:text-slate-500">{assessmentName}</span>
               <span className="text-xs font-bold text-brand-600 dark:text-brand-300 uppercase tracking-widest bg-brand-50 dark:bg-brand-950/70 border border-brand-100 dark:border-brand-900/50 px-3 py-1 rounded-full">
                 Question {currentStep + 1} of {currentQuestions.length}
@@ -361,12 +368,12 @@ export const Assessments = () => {
             
             {isOlbiS ? (
               <div className="w-full mb-6 relative z-10 text-left">
-                <p className="text-sm text-gray-600 dark:text-slate-300 leading-relaxed mb-4">These scores describe two parts of your study experience. They are for reflection only and have no clinical cutoff.</p>
+                <p className="text-sm text-gray-600 dark:text-slate-300 leading-relaxed mb-4">Each score is the average of 8 answers on a 1–4 scale. Some statements describe positive study experiences and others describe difficulties, so answers are adjusted to point in the same direction before averaging.</p>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="rounded-2xl bg-brand-50 dark:bg-brand-950/40 p-4"><p className="text-xs text-gray-500 dark:text-slate-400">Study exhaustion</p><p className="text-2xl font-black text-brand-700 dark:text-brand-300">{result?.exhaustion_mean?.toFixed(2)} <span className="text-xs font-semibold">/ 4</span></p></div>
                   <div className="rounded-2xl bg-brand-50 dark:bg-brand-950/40 p-4"><p className="text-xs text-gray-500 dark:text-slate-400">Study disengagement</p><p className="text-2xl font-black text-brand-700 dark:text-brand-300">{result?.disengagement_mean?.toFixed(2)} <span className="text-xs font-semibold">/ 4</span></p></div>
                 </div>
-                <p className="text-xs text-gray-500 dark:text-slate-400 mt-3">Higher scores reflect more exhaustion or disengagement after scoring. There is no cutoff, and this is not a burnout diagnosis.</p>
+                <p className="text-xs text-gray-500 dark:text-slate-400 mt-3">Higher scores mean more reported study exhaustion or disengagement; lower scores mean fewer. A score of 2.50 is the middle of the 1–4 scale, not a cutoff. These results support reflection only and do not diagnose burnout.</p>
               </div>
             ) : (
               <p className="text-gray-600 dark:text-slate-300 text-sm leading-relaxed mb-6 relative z-10">
@@ -412,6 +419,7 @@ export const Assessments = () => {
             <Button onClick={isBaselineFlow ? continueBaseline : () => navigate('/dashboard')} variant="primary" className="w-full bg-brand-600 hover:bg-brand-700 text-white rounded-xl py-3.5 shadow-md border-none text-sm relative z-10 cursor-pointer shadow-brand-600/20">
               {isBaselineFlow ? (remainingBaseline.length ? 'Continue baseline' : 'Finish baseline') : 'Back to Dashboard'}
             </Button>
+            {isBaselineFlow && remainingBaseline.length > 0 && <button type="button" onClick={() => { if (window.confirm('You can complete the remaining baseline assessments later from the Screening page. Go to your dashboard now?')) navigate('/dashboard', { replace: true }); }} className="relative z-10 mt-3 w-full rounded-xl px-4 py-2 text-sm font-bold text-brand-700 hover:bg-brand-50 dark:text-brand-300 dark:hover:bg-slate-800">Try remaining assessments later</button>}
 
             <p className="text-[10px] text-gray-400 dark:text-slate-500 mt-6 relative z-10 text-center max-w-62.5">
               MindCare is a wellness screening tool — not a diagnostic service.
