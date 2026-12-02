@@ -1,24 +1,28 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../components/Button';
-import { getDailyPulseToday, getMissingBaselineAssessments, signConsent, submitWellnessCheckIn } from '../services/studentApi';
+import { getCurrentUser, getDailyPulseToday, getMissingBaselineAssessments, signConsent, submitWellnessCheckIn } from '../services/studentApi';
 import { useAuth } from '../contexts/useAuth';
+import { useTheme } from '../contexts/useTheme';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { MOOD_OPTIONS } from '../constants/mood';
+import { getCompanionDisplay, PETS } from '../constants/pets';
 import type { MoodScore } from '../types';
 
 export const Onboarding = () => {
   const navigate = useNavigate();
   const { hasActiveConsent } = useAuth();
+  const { theme } = useTheme();
 
-  // Steps 4–5 introduce the baseline flow and daily mood check-in. Returning
-  // students only see them when one or more baseline assessments remain due.
-  const [step, setStep] = useState<number>(() => (hasActiveConsent === true ? 6 : 1));
+  // New students go through onboarding; returning students start with today's
+  // five-face mood check-in before continuing to the Daily Wellness Pulse.
+  const [step, setStep] = useState<number>(() => (hasActiveConsent === true ? 5 : 1));
   const [isFading, setIsFading] = useState(false);
   const [isSavingConsent, setIsSavingConsent] = useState(false);
   const [hasConsented, setHasConsented] = useState(false);
   const [completeBaselineAfterIntro, setCompleteBaselineAfterIntro] = useState(false);
   const [selectedMood, setSelectedMood] = useState<MoodScore | null>(null);
+  const [companion, setCompanion] = useState({ petId: 'capybara', nickname: '' });
   const [isSavingMood, setIsSavingMood] = useState(false);
   const [consentReady, setConsentReady] = useState(hasActiveConsent === true);
   const [isRoutingFlow, setIsRoutingFlow] = useState(false);
@@ -26,9 +30,35 @@ export const Onboarding = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    let active = true;
+    getCurrentUser()
+      .then((user) => {
+        if (active) setCompanion({
+          petId: user.companion_pet ?? 'capybara',
+          nickname: user.companion_nickname ?? '',
+        });
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  const companionInfo = getCompanionDisplay(
+    companion.petId,
+    new Date().getHours(),
+    companion.nickname,
+    theme === 'dark',
+  ) ?? {
+    pet: PETS.capybara,
+    image: PETS.capybara.images[theme === 'dark' ? 'sleeping' : 'idle'],
+    isSleeping: theme === 'dark',
+    state: theme === 'dark' ? 'sleeping' as const : 'idle' as const,
+    statusText: '',
+  };
+
+  useEffect(() => {
     if (hasActiveConsent === true) {
       setConsentReady(true);
-      setStep(6);
+      setStep(5);
     }
   }, [hasActiveConsent]);
 
@@ -204,7 +234,10 @@ export const Onboarding = () => {
 
         {step === 5 && (
           <div className="p-8 md:p-10 rounded-3xl shadow-xl shadow-brand-950/5 dark:shadow-2xl dark:shadow-black/50 border border-slate-200/80 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xl flex flex-col items-center text-center relative overflow-hidden transition-colors">
-            <div className="text-5xl mb-5" aria-hidden="true">💙</div>
+            <div className="mb-4 flex flex-col items-center" aria-label={`${companion.nickname || companionInfo.pet.name}, your wellness companion`}>
+              <img src={companionInfo.image} alt={companion.nickname || companionInfo.pet.name} className="h-20 w-20 object-contain drop-shadow-md" />
+              <span className="mt-1 text-xs font-bold text-brand-700 dark:text-brand-300">{companion.nickname || companionInfo.pet.name}</span>
+            </div>
             <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight mb-4">How are you today?</h1>
             <p className="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-6">Choose the face that best matches how you feel right now. You can take your time with the questions that follow; there are no right or wrong answers.</p>
             <div className="grid w-full grid-cols-5 gap-2 mb-6" role="group" aria-label="Choose how you feel today">
@@ -224,7 +257,7 @@ export const Onboarding = () => {
                 );
               })}
             </div>
-            <Button onClick={handleMoodContinue} variant="primary" disabled={selectedMood === null || isSavingMood} isLoading={isSavingMood} className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-12 py-3.5 shadow-lg shadow-brand-600/25 border-none text-sm font-semibold">{isSavingMood ? 'Saving check-in…' : 'Start baseline assessments'}</Button>
+            <Button onClick={handleMoodContinue} variant="primary" disabled={selectedMood === null || isSavingMood} isLoading={isSavingMood} className="bg-brand-600 hover:bg-brand-700 text-white rounded-xl px-12 py-3.5 shadow-lg shadow-brand-600/25 border-none text-sm font-semibold">{isSavingMood ? 'Saving check-in…' : hasActiveConsent ? 'Continue to Daily Wellness Pulse' : 'Start baseline assessments'}</Button>
             {error && <p role="alert" className="mt-4 text-sm font-bold text-rose-600 dark:text-rose-400">{error}</p>}
           </div>
         )}
